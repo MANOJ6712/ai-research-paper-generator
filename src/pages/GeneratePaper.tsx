@@ -113,7 +113,6 @@ const GeneratePaper = () => {
             sections,
           },
           userId: user.id,
-          geminiApiKey: profile?.gemini_api_key,
         },
       });
 
