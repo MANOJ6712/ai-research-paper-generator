@@ -10,6 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, CheckCircle, XCircle } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { motion } from "framer-motion";
+import { PageTransition, staggerContainer, staggerItem } from "@/components/MotionWrappers";
 
 const TEMPLATES = ["IEEE", "Springer", "Elsevier", "ACM", "Generic Academic"];
 const CITATION_STYLES = ["IEEE", "APA", "MLA", "Harvard", "Chicago"];
@@ -37,7 +39,6 @@ const Settings = () => {
   const [defaultFont, setDefaultFont] = useState("Times New Roman");
   const [defaultFontSize, setDefaultFontSize] = useState(12);
 
-  // Sync profile data when loaded
   useEffect(() => {
     if (profile) {
       setApiKey(profile.gemini_api_key || "");
@@ -71,9 +72,7 @@ const Settings = () => {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: "Say hello" }] }],
-          }),
+          body: JSON.stringify({ contents: [{ parts: [{ text: "Say hello" }] }] }),
         }
       );
       setTestStatus(res.ok ? "success" : "error");
@@ -83,7 +82,6 @@ const Settings = () => {
   };
 
   const handleDeleteAccount = async () => {
-    // Delete profile data and sign out
     await supabase.from("papers").delete().eq("user_id", user!.id);
     await supabase.from("feedback").delete().eq("user_id", user!.id);
     await supabase.from("profiles").delete().eq("id", user!.id);
@@ -102,123 +100,141 @@ const Settings = () => {
 
   return (
     <AppSidebar>
-      <div className="p-6 lg:p-8 space-y-6 max-w-2xl">
-        <h1 className="font-heading text-3xl font-bold">Settings</h1>
+      <PageTransition className="p-6 lg:p-8 space-y-6 max-w-2xl">
+        <motion.h1
+          className="font-heading text-3xl font-bold"
+          initial={{ opacity: 0, x: -20 }}
+          animate={{ opacity: 1, x: 0 }}
+        >
+          Settings
+        </motion.h1>
 
-        {/* API Key */}
-        <Card className="bg-card border-border">
-          <CardHeader><CardTitle className="text-lg">Google Gemini API Key</CardTitle></CardHeader>
-          <CardContent className="space-y-3">
-            <Input
-              type="password"
-              value={apiKey}
-              onChange={(e) => { setApiKey(e.target.value); setTestStatus("idle"); }}
-              placeholder="AIza..."
-            />
-            <p className="text-xs text-muted-foreground">
-              Get your free API key at{" "}
-              <a href="https://aistudio.google.com" target="_blank" rel="noreferrer" className="text-primary hover:underline">
-                aistudio.google.com
-              </a>
-            </p>
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={testApiKey} disabled={!apiKey || testStatus === "loading"}>
-                {testStatus === "loading" ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
-                Test Connection
-              </Button>
-              {testStatus === "success" && <span className="flex items-center gap-1 text-sm text-success"><CheckCircle className="h-4 w-4" /> Connected</span>}
-              {testStatus === "error" && <span className="flex items-center gap-1 text-sm text-destructive"><XCircle className="h-4 w-4" /> Failed</span>}
-            </div>
-            <Button onClick={() => saveProfile.mutate({ gemini_api_key: apiKey })} disabled={saveProfile.isPending}>
-              Save API Key
-            </Button>
-          </CardContent>
-        </Card>
-
-        {/* Defaults */}
-        <Card className="bg-card border-border">
-          <CardHeader><CardTitle className="text-lg">Default Paper Settings</CardTitle></CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <label className="text-sm font-medium mb-1 block">Template</label>
-              <Select value={defaultTemplate} onValueChange={setDefaultTemplate}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>{TEMPLATES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label className="text-sm font-medium mb-1 block">Citation Style</label>
-              <Select value={defaultCitation} onValueChange={setDefaultCitation}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>{CITATION_STYLES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label className="text-sm font-medium mb-1 block">Font</label>
-              <Select value={defaultFont} onValueChange={setDefaultFont}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>{FONTS.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label className="text-sm font-medium mb-1 block">Font Size</label>
-              <div className="flex gap-2">
-                {[10, 11, 12].map((s) => (
-                  <Button key={s} variant={defaultFontSize === s ? "default" : "outline"} size="sm" onClick={() => setDefaultFontSize(s)}>
-                    {s}pt
+        <motion.div
+          className="space-y-6"
+          initial="initial"
+          animate="animate"
+          variants={staggerContainer}
+        >
+          {/* API Key */}
+          <motion.div variants={staggerItem}>
+            <Card className="bg-card border-border">
+              <CardHeader><CardTitle className="text-lg">Google Gemini API Key</CardTitle></CardHeader>
+              <CardContent className="space-y-3">
+                <Input
+                  type="password"
+                  value={apiKey}
+                  onChange={(e) => { setApiKey(e.target.value); setTestStatus("idle"); }}
+                  placeholder="AIza..."
+                />
+                <p className="text-xs text-muted-foreground">
+                  Get your free API key at{" "}
+                  <a href="https://aistudio.google.com" target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                    aistudio.google.com
+                  </a>
+                </p>
+                <div className="flex gap-2">
+                  <Button variant="outline" onClick={testApiKey} disabled={!apiKey || testStatus === "loading"}>
+                    {testStatus === "loading" ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
+                    Test Connection
                   </Button>
-                ))}
-              </div>
-            </div>
-            <Button onClick={() => saveProfile.mutate({
-              default_template: defaultTemplate,
-              default_citation_style: defaultCitation,
-              default_font: defaultFont,
-              default_font_size: defaultFontSize,
-            })} disabled={saveProfile.isPending}>
-              Save Defaults
-            </Button>
-          </CardContent>
-        </Card>
+                  {testStatus === "success" && <span className="flex items-center gap-1 text-sm text-success"><CheckCircle className="h-4 w-4" /> Connected</span>}
+                  {testStatus === "error" && <span className="flex items-center gap-1 text-sm text-destructive"><XCircle className="h-4 w-4" /> Failed</span>}
+                </div>
+                <Button onClick={() => saveProfile.mutate({ gemini_api_key: apiKey })} disabled={saveProfile.isPending}>
+                  Save API Key
+                </Button>
+              </CardContent>
+            </Card>
+          </motion.div>
 
-        {/* Account */}
-        <Card className="bg-card border-border">
-          <CardHeader><CardTitle className="text-lg">Account</CardTitle></CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <label className="text-sm font-medium mb-1 block">Display Name</label>
-              <Input value={fullName} onChange={(e) => setFullName(e.target.value)} />
-            </div>
-            <div>
-              <label className="text-sm font-medium mb-1 block">Email</label>
-              <Input value={user?.email || ""} disabled />
-            </div>
-            <Button onClick={() => saveProfile.mutate({ full_name: fullName })} disabled={saveProfile.isPending}>
-              Update Profile
-            </Button>
+          {/* Defaults */}
+          <motion.div variants={staggerItem}>
+            <Card className="bg-card border-border">
+              <CardHeader><CardTitle className="text-lg">Default Paper Settings</CardTitle></CardHeader>
+              <CardContent className="space-y-4">
+                <div>
+                  <label className="text-sm font-medium mb-1 block">Template</label>
+                  <Select value={defaultTemplate} onValueChange={setDefaultTemplate}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>{TEMPLATES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <label className="text-sm font-medium mb-1 block">Citation Style</label>
+                  <Select value={defaultCitation} onValueChange={setDefaultCitation}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>{CITATION_STYLES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <label className="text-sm font-medium mb-1 block">Font</label>
+                  <Select value={defaultFont} onValueChange={setDefaultFont}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>{FONTS.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <label className="text-sm font-medium mb-1 block">Font Size</label>
+                  <div className="flex gap-2">
+                    {[10, 11, 12].map((s) => (
+                      <Button key={s} variant={defaultFontSize === s ? "default" : "outline"} size="sm" onClick={() => setDefaultFontSize(s)}>
+                        {s}pt
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+                <Button onClick={() => saveProfile.mutate({
+                  default_template: defaultTemplate,
+                  default_citation_style: defaultCitation,
+                  default_font: defaultFont,
+                  default_font_size: defaultFontSize,
+                })} disabled={saveProfile.isPending}>
+                  Save Defaults
+                </Button>
+              </CardContent>
+            </Card>
+          </motion.div>
 
-            <div className="border-t border-border pt-4 mt-4">
-              <p className="text-sm text-destructive font-medium mb-2">Danger Zone</p>
-              <Dialog>
-                <DialogTrigger asChild>
-                  <Button variant="destructive">Delete Account</Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Are you sure?</DialogTitle>
-                    <DialogDescription>
-                      This will permanently delete all your papers, feedback, and account data. This action cannot be undone.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <DialogFooter>
-                    <Button variant="destructive" onClick={handleDeleteAccount}>Yes, delete my account</Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+          {/* Account */}
+          <motion.div variants={staggerItem}>
+            <Card className="bg-card border-border">
+              <CardHeader><CardTitle className="text-lg">Account</CardTitle></CardHeader>
+              <CardContent className="space-y-4">
+                <div>
+                  <label className="text-sm font-medium mb-1 block">Display Name</label>
+                  <Input value={fullName} onChange={(e) => setFullName(e.target.value)} />
+                </div>
+                <div>
+                  <label className="text-sm font-medium mb-1 block">Email</label>
+                  <Input value={user?.email || ""} disabled />
+                </div>
+                <Button onClick={() => saveProfile.mutate({ full_name: fullName })} disabled={saveProfile.isPending}>
+                  Update Profile
+                </Button>
+                <div className="border-t border-border pt-4 mt-4">
+                  <p className="text-sm text-destructive font-medium mb-2">Danger Zone</p>
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <Button variant="destructive">Delete Account</Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Are you sure?</DialogTitle>
+                        <DialogDescription>
+                          This will permanently delete all your papers, feedback, and account data. This action cannot be undone.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <DialogFooter>
+                        <Button variant="destructive" onClick={handleDeleteAccount}>Yes, delete my account</Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+        </motion.div>
+      </PageTransition>
     </AppSidebar>
   );
 };
