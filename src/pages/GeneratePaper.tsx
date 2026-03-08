@@ -65,7 +65,7 @@ const GeneratePaper = () => {
     enabled: !!user,
   });
 
-  const hasApiKey = !!profile?.gemini_api_key;
+  // AI is now powered by built-in Lovable AI - no API key needed
 
   const handleFileSelect = useCallback(async (file: File) => {
     setZipFile(file);
