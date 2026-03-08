@@ -62,22 +62,6 @@ const Settings = () => {
     },
   });
 
-  const testApiKey = async () => {
-    setTestStatus("loading");
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ contents: [{ parts: [{ text: "Say hello" }] }] }),
-        }
-      );
-      setTestStatus(res.ok ? "success" : "error");
-    } catch {
-      setTestStatus("error");
-    }
-  };
 
   const handleDeleteAccount = async () => {
     await supabase.from("papers").delete().eq("user_id", user!.id);
