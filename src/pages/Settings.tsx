@@ -32,7 +32,6 @@ const Settings = () => {
   });
 
   const [fullName, setFullName] = useState("");
-  const [fullName, setFullName] = useState("");
   const [defaultTemplate, setDefaultTemplate] = useState("IEEE");
   const [defaultCitation, setDefaultCitation] = useState("IEEE");
   const [defaultFont, setDefaultFont] = useState("Times New Roman");
