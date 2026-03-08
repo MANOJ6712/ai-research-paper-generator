@@ -40,7 +40,6 @@ const Settings = () => {
 
   useEffect(() => {
     if (profile) {
-      setApiKey(profile.gemini_api_key || "");
       setFullName(profile.full_name || "");
       setDefaultTemplate(profile.default_template || "IEEE");
       setDefaultCitation(profile.default_citation_style || "IEEE");
