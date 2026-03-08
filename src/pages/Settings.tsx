@@ -97,37 +97,6 @@ const Settings = () => {
           animate="animate"
           variants={staggerContainer}
         >
-          {/* API Key */}
-          <motion.div variants={staggerItem}>
-            <Card className="bg-card border-border">
-              <CardHeader><CardTitle className="text-lg">Google Gemini API Key</CardTitle></CardHeader>
-              <CardContent className="space-y-3">
-                <Input
-                  type="password"
-                  value={apiKey}
-                  onChange={(e) => { setApiKey(e.target.value); setTestStatus("idle"); }}
-                  placeholder="AIza..."
-                />
-                <p className="text-xs text-muted-foreground">
-                  Get your free API key at{" "}
-                  <a href="https://aistudio.google.com" target="_blank" rel="noreferrer" className="text-primary hover:underline">
-                    aistudio.google.com
-                  </a>
-                </p>
-                <div className="flex gap-2">
-                  <Button variant="outline" onClick={testApiKey} disabled={!apiKey || testStatus === "loading"}>
-                    {testStatus === "loading" ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
-                    Test Connection
-                  </Button>
-                  {testStatus === "success" && <span className="flex items-center gap-1 text-sm text-success"><CheckCircle className="h-4 w-4" /> Connected</span>}
-                  {testStatus === "error" && <span className="flex items-center gap-1 text-sm text-destructive"><XCircle className="h-4 w-4" /> Failed</span>}
-                </div>
-                <Button onClick={() => saveProfile.mutate({ gemini_api_key: apiKey })} disabled={saveProfile.isPending}>
-                  Save API Key
-                </Button>
-              </CardContent>
-            </Card>
-          </motion.div>
 
           {/* Defaults */}
           <motion.div variants={staggerItem}>
