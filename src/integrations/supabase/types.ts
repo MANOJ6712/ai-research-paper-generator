@@ -14,7 +14,197 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      feedback: {
+        Row: {
+          created_at: string | null
+          id: string
+          improvements: string | null
+          paper_id: string
+          quality_rating: number | null
+          strengths: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          improvements?: string | null
+          paper_id: string
+          quality_rating?: number | null
+          strengths?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          improvements?: string | null
+          paper_id?: string
+          quality_rating?: number | null
+          strengths?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feedback_paper_id_fkey"
+            columns: ["paper_id"]
+            isOneToOne: false
+            referencedRelation: "papers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      papers: {
+        Row: {
+          abstract: string | null
+          ai_detection_score: number | null
+          citation_style: string | null
+          conclusion: string | null
+          created_at: string | null
+          font_family: string | null
+          font_size: number | null
+          future_work: string | null
+          id: string
+          implementation: string | null
+          introduction: string | null
+          is_favorite: boolean | null
+          keywords: string[] | null
+          languages_detected: string[] | null
+          literature_review: string | null
+          methodology: string | null
+          pdf_url: string | null
+          plagiarism_score: number | null
+          references_list: string | null
+          results: string | null
+          source_zip_name: string | null
+          technical_domain: string | null
+          template_used: string | null
+          title: string | null
+          user_id: string
+          word_count: number | null
+        }
+        Insert: {
+          abstract?: string | null
+          ai_detection_score?: number | null
+          citation_style?: string | null
+          conclusion?: string | null
+          created_at?: string | null
+          font_family?: string | null
+          font_size?: number | null
+          future_work?: string | null
+          id?: string
+          implementation?: string | null
+          introduction?: string | null
+          is_favorite?: boolean | null
+          keywords?: string[] | null
+          languages_detected?: string[] | null
+          literature_review?: string | null
+          methodology?: string | null
+          pdf_url?: string | null
+          plagiarism_score?: number | null
+          references_list?: string | null
+          results?: string | null
+          source_zip_name?: string | null
+          technical_domain?: string | null
+          template_used?: string | null
+          title?: string | null
+          user_id: string
+          word_count?: number | null
+        }
+        Update: {
+          abstract?: string | null
+          ai_detection_score?: number | null
+          citation_style?: string | null
+          conclusion?: string | null
+          created_at?: string | null
+          font_family?: string | null
+          font_size?: number | null
+          future_work?: string | null
+          id?: string
+          implementation?: string | null
+          introduction?: string | null
+          is_favorite?: boolean | null
+          keywords?: string[] | null
+          languages_detected?: string[] | null
+          literature_review?: string | null
+          methodology?: string | null
+          pdf_url?: string | null
+          plagiarism_score?: number | null
+          references_list?: string | null
+          results?: string | null
+          source_zip_name?: string | null
+          technical_domain?: string | null
+          template_used?: string | null
+          title?: string | null
+          user_id?: string
+          word_count?: number | null
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          created_at: string | null
+          default_citation_style: string | null
+          default_font: string | null
+          default_font_size: number | null
+          default_template: string | null
+          full_name: string | null
+          gemini_api_key: string | null
+          id: string
+        }
+        Insert: {
+          created_at?: string | null
+          default_citation_style?: string | null
+          default_font?: string | null
+          default_font_size?: number | null
+          default_template?: string | null
+          full_name?: string | null
+          gemini_api_key?: string | null
+          id: string
+        }
+        Update: {
+          created_at?: string | null
+          default_citation_style?: string | null
+          default_font?: string | null
+          default_font_size?: number | null
+          default_template?: string | null
+          full_name?: string | null
+          gemini_api_key?: string | null
+          id?: string
+        }
+        Relationships: []
+      }
+      training_patterns: {
+        Row: {
+          avg_quality_score: number | null
+          created_at: string | null
+          domain: string | null
+          id: string
+          template: string | null
+          times_used: number | null
+          vocabulary_hint: string | null
+          writing_pattern: string | null
+        }
+        Insert: {
+          avg_quality_score?: number | null
+          created_at?: string | null
+          domain?: string | null
+          id?: string
+          template?: string | null
+          times_used?: number | null
+          vocabulary_hint?: string | null
+          writing_pattern?: string | null
+        }
+        Update: {
+          avg_quality_score?: number | null
+          created_at?: string | null
+          domain?: string | null
+          id?: string
+          template?: string | null
+          times_used?: number | null
+          vocabulary_hint?: string | null
+          writing_pattern?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
