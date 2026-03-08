@@ -20,11 +20,11 @@ Deno.serve(async (req) => {
       });
     }
 
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseKey);
 
-    // Fetch the paper
     const { data: paper } = await supabase
       .from("papers")
       .select("*")
@@ -38,28 +38,22 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Get user's API key
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("gemini_api_key")
-      .eq("id", paper.user_id)
-      .single();
-
-    const apiKey = profile?.gemini_api_key;
     let writingPattern = "High quality academic writing";
     let vocabularyHint = "Domain-specific terminology";
 
-    if (apiKey) {
+    if (LOVABLE_API_KEY) {
       try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{
-                parts: [{
-                  text: `Analyze this high-quality research paper and extract:
+        const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${LOVABLE_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: "google/gemini-3-flash-preview",
+            messages: [{
+              role: "user",
+              content: `Analyze this high-quality research paper and extract:
 1. Key writing patterns that make it effective (sentence structure, transitions, argumentation style)
 2. Domain-specific vocabulary and phrases used
 
@@ -69,14 +63,12 @@ Methodology: ${paper.methodology?.substring(0, 500)}
 
 Return a JSON object with: { "writingPattern": "string describing patterns", "vocabularyHint": "string listing key vocab" }
 Return ONLY valid JSON.`,
-                }],
-              }],
-            }),
-          }
-        );
+            }],
+          }),
+        });
 
         const data = await res.json();
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        const text = data.choices?.[0]?.message?.content || "";
         const jsonMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/);
         const parsed = JSON.parse(jsonMatch ? jsonMatch[1].trim() : text.trim());
         writingPattern = parsed.writingPattern || writingPattern;
@@ -86,7 +78,6 @@ Return ONLY valid JSON.`,
       }
     }
 
-    // Save training pattern
     await supabase.from("training_patterns").insert({
       domain,
       template,

@@ -6,28 +6,33 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-async function callGemini(apiKey: string, prompt: string): Promise<string> {
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.7, maxOutputTokens: 8192 },
-      }),
-    }
-  );
+async function callAI(apiKey: string, prompt: string): Promise<string> {
+  const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: "google/gemini-3-flash-preview",
+      messages: [{ role: "user", content: prompt }],
+      temperature: 0.7,
+      max_tokens: 8192,
+    }),
+  });
+
   if (!res.ok) {
     const err = await res.text();
-    throw new Error(`Gemini API error: ${err}`);
+    if (res.status === 429) throw new Error("Rate limited. Please try again in a moment.");
+    if (res.status === 402) throw new Error("AI credits exhausted. Please add credits in your Lovable workspace settings.");
+    throw new Error(`AI error: ${err}`);
   }
+
   const data = await res.json();
-  return data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+  return data.choices?.[0]?.message?.content || "";
 }
 
 function parseJSON(text: string): any {
-  // Try to extract JSON from potential markdown code blocks
   const jsonMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/);
   const cleaned = jsonMatch ? jsonMatch[1].trim() : text.trim();
   return JSON.parse(cleaned);
@@ -49,17 +54,18 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { codeContent, zipFileName, formatSettings, userId, geminiApiKey } = await req.json();
+    const { codeContent, zipFileName, formatSettings, userId } = await req.json();
 
-    if (!geminiApiKey) {
-      return new Response(JSON.stringify({ error: "Gemini API key required" }), {
-        status: 400,
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    if (!LOVABLE_API_KEY) {
+      return new Response(JSON.stringify({ error: "AI service not configured" }), {
+        status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
     // STEP 1: Code Analysis
-    const step1Raw = await callGemini(geminiApiKey, `Analyze this source code and return a JSON object with these fields:
+    const step1Raw = await callAI(LOVABLE_API_KEY, `Analyze this source code and return a JSON object with these fields:
 {
   "projectTitle": "string",
   "technicalDomain": "string",
@@ -76,7 +82,7 @@ ${codeContent.substring(0, 30000)}`);
     const analysis = parseJSON(step1Raw);
 
     // STEP 2: Full Paper Draft
-    const step2Raw = await callGemini(geminiApiKey, `You are a PhD-level academic writer. Using this code analysis: ${JSON.stringify(analysis)}
+    const step2Raw = await callAI(LOVABLE_API_KEY, `You are a PhD-level academic writer. Using this code analysis: ${JSON.stringify(analysis)}
 Write a complete research paper with these sections. Write each section fully.
 Return a JSON object:
 {
@@ -100,7 +106,7 @@ Return ONLY valid JSON, no markdown.`);
     const draft = parseJSON(step2Raw);
 
     // STEP 3: Plagiarism Reduction
-    const step3Raw = await callGemini(geminiApiKey, `You are an academic editor. Rewrite every section of this paper.
+    const step3Raw = await callAI(LOVABLE_API_KEY, `You are an academic editor. Rewrite every section of this paper.
 Change all sentence structures completely. Convert passive to active voice.
 Replace generic academic phrases with domain-specific alternatives.
 Vary paragraph openings. Make every sentence structurally unique.
@@ -110,7 +116,7 @@ Return the same JSON structure with rewritten content. Return ONLY valid JSON.`)
     const reduced = parseJSON(step3Raw);
 
     // STEP 4: Humanization
-    const step4Raw = await callGemini(geminiApiKey, `Make this academic paper sound more human-written.
+    const step4Raw = await callAI(LOVABLE_API_KEY, `Make this academic paper sound more human-written.
 Add hedging phrases like: suggests that, indicates, appears to, our experiments revealed.
 Add first-person researcher perspective: we observed, we implemented, our results show.
 Vary sentence lengths: mix short punchy sentences with longer complex ones.
