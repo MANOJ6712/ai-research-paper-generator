@@ -278,7 +278,7 @@ const GeneratePaper = () => {
                 <Button
                   className="w-full mt-4"
                   size="lg"
-                  disabled={!zipFile || isGenerating || !hasApiKey}
+                  disabled={!zipFile || isGenerating}
                   onClick={handleGenerate}
                 >
                   {isGenerating ? (
