@@ -1,1 +1,10 @@
 project_id = "thlrlpgwdjobyodekyyt"
+
+[functions.generate-paper]
+verify_jwt = false
+
+[functions.get-learning-context]
+verify_jwt = false
+
+[functions.save-training-pattern]
+verify_jwt = false
