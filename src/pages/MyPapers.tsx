@@ -13,6 +13,8 @@ import { Eye, Download, Trash2, Star, FileText } from "lucide-react";
 import { downloadPdf } from "@/lib/downloadHelpers";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
+import { motion, AnimatePresence } from "framer-motion";
+import { PageTransition, StaggerGrid, StaggerItem, HoverCard } from "@/components/MotionWrappers";
 
 const MyPapers = () => {
   const { user } = useAuth();
@@ -73,10 +75,21 @@ const MyPapers = () => {
 
   return (
     <AppSidebar>
-      <div className="p-6 lg:p-8 space-y-6">
-        <h1 className="font-heading text-3xl font-bold">My Papers</h1>
+      <PageTransition className="p-6 lg:p-8 space-y-6">
+        <motion.h1
+          className="font-heading text-3xl font-bold"
+          initial={{ opacity: 0, x: -20 }}
+          animate={{ opacity: 1, x: 0 }}
+        >
+          My Papers
+        </motion.h1>
 
-        <div className="flex flex-col sm:flex-row gap-3">
+        <motion.div
+          className="flex flex-col sm:flex-row gap-3"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1 }}
+        >
           <Input
             placeholder="Search papers by title or domain..."
             value={search}
@@ -94,7 +107,7 @@ const MyPapers = () => {
           <Button variant={showFavorites ? "default" : "outline"} onClick={() => setShowFavorites(!showFavorites)}>
             <Star className="h-4 w-4 mr-1" /> Favorites
           </Button>
-        </div>
+        </motion.div>
 
         {isLoading ? (
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -109,62 +122,70 @@ const MyPapers = () => {
             ))}
           </div>
         ) : filtered.length === 0 ? (
-          <Card className="bg-card border-border">
-            <CardContent className="py-12 text-center">
-              <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-              <p className="text-muted-foreground">No papers yet. Generate your first paper!</p>
-              <Button asChild className="mt-4"><Link to="/generate">Generate Paper</Link></Button>
-            </CardContent>
-          </Card>
+          <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}>
+            <Card className="bg-card border-border">
+              <CardContent className="py-12 text-center">
+                <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                <p className="text-muted-foreground">No papers yet. Generate your first paper!</p>
+                <Button asChild className="mt-4"><Link to="/generate">Generate Paper</Link></Button>
+              </CardContent>
+            </Card>
+          </motion.div>
         ) : (
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filtered.map((paper) => (
-              <Card key={paper.id} className="bg-card border-border hover:border-primary/30 transition-colors">
-                <CardContent className="pt-6">
-                  <h3 className="font-semibold text-sm line-clamp-2 mb-2">{paper.title || "Untitled"}</h3>
-                  <div className="flex items-center gap-2 mb-3">
-                    {paper.technical_domain && <Badge variant="outline" className="text-xs">{paper.technical_domain}</Badge>}
-                    <span className="text-xs text-muted-foreground">
-                      {paper.created_at ? format(new Date(paper.created_at), "MMM d, yyyy") : ""}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-2 mb-3">
-                    <Badge className={`${getScoreClass(paper.plagiarism_score)} text-xs`}>
-                      Plagiarism: {paper.plagiarism_score?.toFixed(1)}%
-                    </Badge>
-                    <Badge className={`${getScoreClass(paper.ai_detection_score)} text-xs`}>
-                      AI: {paper.ai_detection_score?.toFixed(1)}%
-                    </Badge>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <Badge variant="outline" className="text-xs">{paper.template_used}</Badge>
-                    <div className="flex gap-1">
-                      <Button variant="ghost" size="icon" className="h-7 w-7" asChild>
-                        <Link to={`/papers/${paper.id}`}><Eye className="h-4 w-4" /></Link>
-                      </Button>
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => downloadPdf(paper)}>
-                        <Download className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost" size="icon" className="h-7 w-7"
-                        onClick={() => toggleFavorite.mutate({ id: paper.id, isFav: !!paper.is_favorite })}
-                      >
-                        <Star className={`h-4 w-4 ${paper.is_favorite ? "fill-primary text-primary" : ""}`} />
-                      </Button>
-                      <Button
-                        variant="ghost" size="icon" className="h-7 w-7 hover:text-destructive"
-                        onClick={() => deleteMutation.mutate(paper.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+          <StaggerGrid className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <AnimatePresence>
+              {filtered.map((paper) => (
+                <StaggerItem key={paper.id} layout>
+                  <HoverCard>
+                    <Card className="bg-card border-border hover:border-primary/30 transition-colors">
+                      <CardContent className="pt-6">
+                        <h3 className="font-semibold text-sm line-clamp-2 mb-2">{paper.title || "Untitled"}</h3>
+                        <div className="flex items-center gap-2 mb-3">
+                          {paper.technical_domain && <Badge variant="outline" className="text-xs">{paper.technical_domain}</Badge>}
+                          <span className="text-xs text-muted-foreground">
+                            {paper.created_at ? format(new Date(paper.created_at), "MMM d, yyyy") : ""}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-2 mb-3">
+                          <Badge className={`${getScoreClass(paper.plagiarism_score)} text-xs`}>
+                            Plagiarism: {paper.plagiarism_score?.toFixed(1)}%
+                          </Badge>
+                          <Badge className={`${getScoreClass(paper.ai_detection_score)} text-xs`}>
+                            AI: {paper.ai_detection_score?.toFixed(1)}%
+                          </Badge>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <Badge variant="outline" className="text-xs">{paper.template_used}</Badge>
+                          <div className="flex gap-1">
+                            <Button variant="ghost" size="icon" className="h-7 w-7" asChild>
+                              <Link to={`/papers/${paper.id}`}><Eye className="h-4 w-4" /></Link>
+                            </Button>
+                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => downloadPdf(paper)}>
+                              <Download className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost" size="icon" className="h-7 w-7"
+                              onClick={() => toggleFavorite.mutate({ id: paper.id, isFav: !!paper.is_favorite })}
+                            >
+                              <Star className={`h-4 w-4 ${paper.is_favorite ? "fill-primary text-primary" : ""}`} />
+                            </Button>
+                            <Button
+                              variant="ghost" size="icon" className="h-7 w-7 hover:text-destructive"
+                              onClick={() => deleteMutation.mutate(paper.id)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </HoverCard>
+                </StaggerItem>
+              ))}
+            </AnimatePresence>
+          </StaggerGrid>
         )}
-      </div>
+      </PageTransition>
     </AppSidebar>
   );
 };
