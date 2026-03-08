@@ -87,10 +87,6 @@ const GeneratePaper = () => {
 
   const handleGenerate = async () => {
     if (!extractedContent || !user) return;
-    if (!hasApiKey) {
-      toast({ title: "API Key Required", description: "Set your Gemini API key in Settings", variant: "destructive" });
-      return;
-    }
 
     setIsGenerating(true);
     setGeneratedPaper(null);
