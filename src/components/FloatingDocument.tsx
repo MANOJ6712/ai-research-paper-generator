@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 
 export const FloatingDocument = () => {
   return (
-    <div className="relative w-full h-[400px] md:h-[500px] flex items-center justify-center perspective-[1200px]">
+    <div className="relative w-full h-[400px] md:h-[500px] flex items-center justify-center" style={{ perspective: "1200px" }}>
       {/* Glow orbs */}
       <motion.div
         className="absolute w-32 h-32 rounded-full bg-primary/20 blur-3xl"
