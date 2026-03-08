@@ -37,8 +37,8 @@ const Settings = () => {
   const [defaultFont, setDefaultFont] = useState("Times New Roman");
   const [defaultFontSize, setDefaultFontSize] = useState(12);
 
-  // Sync profile data
-  useState(() => {
+  // Sync profile data when loaded
+  useEffect(() => {
     if (profile) {
       setApiKey(profile.gemini_api_key || "");
       setFullName(profile.full_name || "");
@@ -47,7 +47,7 @@ const Settings = () => {
       setDefaultFont(profile.default_font || "Times New Roman");
       setDefaultFontSize(profile.default_font_size || 12);
     }
-  });
+  }, [profile]);
 
   const saveProfile = useMutation({
     mutationFn: async (updates: Record<string, any>) => {
