@@ -31,8 +31,7 @@ const Settings = () => {
     enabled: !!user,
   });
 
-  const [apiKey, setApiKey] = useState("");
-  const [testStatus, setTestStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [fullName, setFullName] = useState("");
   const [fullName, setFullName] = useState("");
   const [defaultTemplate, setDefaultTemplate] = useState("IEEE");
   const [defaultCitation, setDefaultCitation] = useState("IEEE");
