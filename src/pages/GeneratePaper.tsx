@@ -65,7 +65,7 @@ const GeneratePaper = () => {
     enabled: !!user,
   });
 
-  const hasApiKey = !!profile?.gemini_api_key;
+  // AI is now powered by built-in Lovable AI - no API key needed
 
   const handleFileSelect = useCallback(async (file: File) => {
     setZipFile(file);
@@ -87,10 +87,6 @@ const GeneratePaper = () => {
 
   const handleGenerate = async () => {
     if (!extractedContent || !user) return;
-    if (!hasApiKey) {
-      toast({ title: "API Key Required", description: "Set your Gemini API key in Settings", variant: "destructive" });
-      return;
-    }
 
     setIsGenerating(true);
     setGeneratedPaper(null);
@@ -117,7 +113,6 @@ const GeneratePaper = () => {
             sections,
           },
           userId: user.id,
-          geminiApiKey: profile?.gemini_api_key,
         },
       });
 
@@ -169,17 +164,6 @@ const GeneratePaper = () => {
       <div className="p-6 lg:p-8">
         <h1 className="font-heading text-3xl font-bold mb-6">Generate Paper</h1>
 
-        {!hasApiKey && (
-          <div className="mb-6 p-4 rounded-lg bg-yellow-900/20 border border-yellow-700/50 flex items-center gap-3">
-            <AlertTriangle className="h-5 w-5 text-yellow-400" />
-            <div>
-              <p className="text-sm font-medium text-yellow-300">Gemini API Key Required</p>
-              <p className="text-xs text-yellow-400/80">
-                <Link to="/settings" className="underline">Go to Settings</Link> to add your API key.
-              </p>
-            </div>
-          </div>
-        )}
 
         <div className="grid lg:grid-cols-3 gap-6">
           {/* LEFT: Upload & Settings */}
@@ -294,7 +278,7 @@ const GeneratePaper = () => {
                 <Button
                   className="w-full mt-4"
                   size="lg"
-                  disabled={!zipFile || isGenerating || !hasApiKey}
+                  disabled={!zipFile || isGenerating}
                   onClick={handleGenerate}
                 >
                   {isGenerating ? (

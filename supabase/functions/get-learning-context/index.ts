@@ -12,8 +12,9 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { domain, template, geminiApiKey } = await req.json();
+    const { domain, template } = await req.json();
 
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseKey);
@@ -27,33 +28,33 @@ Deno.serve(async (req) => {
       .order("avg_quality_score", { ascending: false })
       .limit(5);
 
-    if (!patterns || patterns.length === 0) {
+    if (!patterns || patterns.length === 0 || !LOVABLE_API_KEY) {
       return new Response(JSON.stringify({ learningTips: [] }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiApiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{
-            parts: [{
-              text: `Based on these successful writing patterns from previous papers, synthesize 5 actionable tips for improving academic writing in the "${domain}" domain using "${template}" template format. Return a JSON array of strings.
+    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${LOVABLE_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "google/gemini-3-flash-preview",
+        messages: [{
+          role: "user",
+          content: `Based on these successful writing patterns from previous papers, synthesize 5 actionable tips for improving academic writing in the "${domain}" domain using "${template}" template format. Return a JSON array of strings.
               
 Patterns: ${JSON.stringify(patterns.map(p => ({ pattern: p.writing_pattern, vocab: p.vocabulary_hint, quality: p.avg_quality_score })))}
 
 Return ONLY a valid JSON array of strings, no markdown.`,
-            }],
-          }],
-        }),
-      }
-    );
+        }],
+      }),
+    });
 
     const data = await res.json();
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
+    const text = data.choices?.[0]?.message?.content || "[]";
     const jsonMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/);
     const tips = JSON.parse(jsonMatch ? jsonMatch[1].trim() : text.trim());
 

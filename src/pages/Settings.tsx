@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, CheckCircle, XCircle } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { motion } from "framer-motion";
 import { PageTransition, staggerContainer, staggerItem } from "@/components/MotionWrappers";
@@ -31,8 +31,6 @@ const Settings = () => {
     enabled: !!user,
   });
 
-  const [apiKey, setApiKey] = useState("");
-  const [testStatus, setTestStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [fullName, setFullName] = useState("");
   const [defaultTemplate, setDefaultTemplate] = useState("IEEE");
   const [defaultCitation, setDefaultCitation] = useState("IEEE");
@@ -41,7 +39,6 @@ const Settings = () => {
 
   useEffect(() => {
     if (profile) {
-      setApiKey(profile.gemini_api_key || "");
       setFullName(profile.full_name || "");
       setDefaultTemplate(profile.default_template || "IEEE");
       setDefaultCitation(profile.default_citation_style || "IEEE");
@@ -64,22 +61,6 @@ const Settings = () => {
     },
   });
 
-  const testApiKey = async () => {
-    setTestStatus("loading");
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ contents: [{ parts: [{ text: "Say hello" }] }] }),
-        }
-      );
-      setTestStatus(res.ok ? "success" : "error");
-    } catch {
-      setTestStatus("error");
-    }
-  };
 
   const handleDeleteAccount = async () => {
     await supabase.from("papers").delete().eq("user_id", user!.id);
@@ -115,37 +96,6 @@ const Settings = () => {
           animate="animate"
           variants={staggerContainer}
         >
-          {/* API Key */}
-          <motion.div variants={staggerItem}>
-            <Card className="bg-card border-border">
-              <CardHeader><CardTitle className="text-lg">Google Gemini API Key</CardTitle></CardHeader>
-              <CardContent className="space-y-3">
-                <Input
-                  type="password"
-                  value={apiKey}
-                  onChange={(e) => { setApiKey(e.target.value); setTestStatus("idle"); }}
-                  placeholder="AIza..."
-                />
-                <p className="text-xs text-muted-foreground">
-                  Get your free API key at{" "}
-                  <a href="https://aistudio.google.com" target="_blank" rel="noreferrer" className="text-primary hover:underline">
-                    aistudio.google.com
-                  </a>
-                </p>
-                <div className="flex gap-2">
-                  <Button variant="outline" onClick={testApiKey} disabled={!apiKey || testStatus === "loading"}>
-                    {testStatus === "loading" ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
-                    Test Connection
-                  </Button>
-                  {testStatus === "success" && <span className="flex items-center gap-1 text-sm text-success"><CheckCircle className="h-4 w-4" /> Connected</span>}
-                  {testStatus === "error" && <span className="flex items-center gap-1 text-sm text-destructive"><XCircle className="h-4 w-4" /> Failed</span>}
-                </div>
-                <Button onClick={() => saveProfile.mutate({ gemini_api_key: apiKey })} disabled={saveProfile.isPending}>
-                  Save API Key
-                </Button>
-              </CardContent>
-            </Card>
-          </motion.div>
 
           {/* Defaults */}
           <motion.div variants={staggerItem}>
