@@ -1,0 +1,108 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    const { paperId, feedbackRating, domain, template } = await req.json();
+
+    if (feedbackRating < 4) {
+      return new Response(JSON.stringify({ success: false, reason: "Rating too low" }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabase = createClient(supabaseUrl, supabaseKey);
+
+    // Fetch the paper
+    const { data: paper } = await supabase
+      .from("papers")
+      .select("*")
+      .eq("id", paperId)
+      .single();
+
+    if (!paper) {
+      return new Response(JSON.stringify({ success: false, reason: "Paper not found" }), {
+        status: 404,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Get user's API key
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("gemini_api_key")
+      .eq("id", paper.user_id)
+      .single();
+
+    const apiKey = profile?.gemini_api_key;
+    let writingPattern = "High quality academic writing";
+    let vocabularyHint = "Domain-specific terminology";
+
+    if (apiKey) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-pro:generateContent?key=${apiKey}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{
+                parts: [{
+                  text: `Analyze this high-quality research paper and extract:
+1. Key writing patterns that make it effective (sentence structure, transitions, argumentation style)
+2. Domain-specific vocabulary and phrases used
+
+Paper abstract: ${paper.abstract}
+Introduction: ${paper.introduction?.substring(0, 500)}
+Methodology: ${paper.methodology?.substring(0, 500)}
+
+Return a JSON object with: { "writingPattern": "string describing patterns", "vocabularyHint": "string listing key vocab" }
+Return ONLY valid JSON.`,
+                }],
+              }],
+            }),
+          }
+        );
+
+        const data = await res.json();
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        const jsonMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+        const parsed = JSON.parse(jsonMatch ? jsonMatch[1].trim() : text.trim());
+        writingPattern = parsed.writingPattern || writingPattern;
+        vocabularyHint = parsed.vocabularyHint || vocabularyHint;
+      } catch {
+        // Use defaults
+      }
+    }
+
+    // Save training pattern
+    await supabase.from("training_patterns").insert({
+      domain,
+      template,
+      writing_pattern: writingPattern,
+      vocabulary_hint: vocabularyHint,
+      avg_quality_score: feedbackRating,
+      times_used: 0,
+    });
+
+    return new Response(JSON.stringify({ success: true }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  } catch (err) {
+    return new Response(JSON.stringify({ error: err.message }), {
+      status: 500,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});
