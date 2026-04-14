@@ -1,7 +1,15 @@
-import { Document, Paragraph, TextRun, HeadingLevel, Packer, AlignmentType } from "docx";
+import { Document, Paragraph, TextRun, HeadingLevel, Packer, AlignmentType, ImageRun } from "docx";
 import { Tables } from "@/integrations/supabase/types";
 
 type Paper = Tables<"papers">;
+
+interface PaperImage {
+  id: string;
+  image_url: string;
+  caption: string | null;
+  section: string;
+  position: number;
+}
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -32,31 +40,97 @@ export function downloadTxt(paper: Paper) {
   downloadBlob(blob, `${paper.title || "paper"}.txt`);
 }
 
-export async function downloadDocx(paper: Paper) {
-  const doc = new Document({
-    sections: [{
-      properties: {},
-      children: [
+async function fetchImageAsBuffer(url: string): Promise<{ buffer: ArrayBuffer; type: string } | null> {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const buffer = await res.arrayBuffer();
+    const contentType = res.headers.get("content-type") || "image/png";
+    const type = contentType.includes("jpeg") || contentType.includes("jpg") ? "jpg" : "png";
+    return { buffer, type };
+  } catch {
+    return null;
+  }
+}
+
+function getImagesForSection(images: PaperImage[], section: string): PaperImage[] {
+  return images.filter((img) => img.section === section).sort((a, b) => a.position - b.position);
+}
+
+async function createImageParagraphs(images: PaperImage[], section: string): Promise<Paragraph[]> {
+  const sectionImages = getImagesForSection(images, section);
+  const paragraphs: Paragraph[] = [];
+
+  for (const img of sectionImages) {
+    const imgData = await fetchImageAsBuffer(img.image_url);
+    if (!imgData) continue;
+
+    paragraphs.push(
+      new Paragraph({
+        children: [
+          new ImageRun({
+            type: imgData.type as "jpg" | "png",
+            data: imgData.buffer,
+            transformation: { width: 500, height: 350 },
+          }),
+        ],
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 200, after: 100 },
+      })
+    );
+
+    if (img.caption) {
+      paragraphs.push(
         new Paragraph({
-          children: [new TextRun({ text: paper.title || "Untitled", bold: true, size: 32, font: "Times New Roman" })],
+          children: [new TextRun({ text: img.caption, italics: true, size: 20, font: "Times New Roman" })],
           alignment: AlignmentType.CENTER,
-          spacing: { after: 400 },
-        }),
-        ...createSection("Abstract", paper.abstract),
+          spacing: { after: 200 },
+        })
+      );
+    }
+  }
+
+  return paragraphs;
+}
+
+export async function downloadDocx(paper: Paper, images: PaperImage[] = []) {
+  const sectionData: Array<{ heading: string; content: string | null; key: string }> = [
+    { heading: "Abstract", content: paper.abstract, key: "abstract" },
+    { heading: "1. Introduction", content: paper.introduction, key: "introduction" },
+    { heading: "2. Literature Review", content: paper.literature_review, key: "literature_review" },
+    { heading: "3. Methodology", content: paper.methodology, key: "methodology" },
+    { heading: "4. Implementation", content: paper.implementation, key: "implementation" },
+    { heading: "5. Results and Discussion", content: paper.results, key: "results" },
+    { heading: "6. Conclusion", content: paper.conclusion, key: "conclusion" },
+    { heading: "7. Future Work", content: paper.future_work, key: "future_work" },
+    { heading: "References", content: paper.references_list, key: "references_list" },
+  ];
+
+  const children: Paragraph[] = [
+    new Paragraph({
+      children: [new TextRun({ text: paper.title || "Untitled", bold: true, size: 32, font: "Times New Roman" })],
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 400 },
+    }),
+  ];
+
+  for (const sec of sectionData) {
+    children.push(...createSection(sec.heading, sec.content));
+    const imgParagraphs = await createImageParagraphs(images, sec.key);
+    children.push(...imgParagraphs);
+
+    if (sec.key === "abstract") {
+      children.push(
         new Paragraph({
           children: [new TextRun({ text: `Keywords: ${paper.keywords?.join(", ") || ""}`, italics: true, size: 22, font: "Times New Roman" })],
           spacing: { after: 300 },
-        }),
-        ...createSection("1. Introduction", paper.introduction),
-        ...createSection("2. Literature Review", paper.literature_review),
-        ...createSection("3. Methodology", paper.methodology),
-        ...createSection("4. Implementation", paper.implementation),
-        ...createSection("5. Results and Discussion", paper.results),
-        ...createSection("6. Conclusion", paper.conclusion),
-        ...createSection("7. Future Work", paper.future_work),
-        ...createSection("References", paper.references_list),
-      ],
-    }],
+        })
+      );
+    }
+  }
+
+  const doc = new Document({
+    sections: [{ properties: {}, children }],
   });
 
   const blob = await Packer.toBlob(doc);
@@ -79,12 +153,42 @@ function createSection(heading: string, content: string | null): Paragraph[] {
   ];
 }
 
-export function downloadPdf(paper: Paper) {
+export function downloadPdf(paper: Paper, images: PaperImage[] = []) {
   const printWindow = window.open("", "_blank");
   if (!printWindow) return;
 
   const font = paper.font_family || "Times New Roman";
   const size = paper.font_size || 12;
+
+  const sectionData = [
+    { heading: "Abstract", content: paper.abstract, key: "abstract" },
+    { heading: "1. Introduction", content: paper.introduction, key: "introduction" },
+    { heading: "2. Literature Review", content: paper.literature_review, key: "literature_review" },
+    { heading: "3. Methodology", content: paper.methodology, key: "methodology" },
+    { heading: "4. Implementation", content: paper.implementation, key: "implementation" },
+    { heading: "5. Results and Discussion", content: paper.results, key: "results" },
+    { heading: "6. Conclusion", content: paper.conclusion, key: "conclusion" },
+    { heading: "7. Future Work", content: paper.future_work, key: "future_work" },
+    { heading: "References", content: paper.references_list, key: "references_list" },
+  ];
+
+  let body = `<h1>${paper.title || "Untitled"}</h1>`;
+
+  for (const sec of sectionData) {
+    body += `<h2>${sec.heading}</h2>${formatText(sec.content)}`;
+
+    // Add images for this section
+    const sectionImages = getImagesForSection(images, sec.key);
+    for (const img of sectionImages) {
+      body += `<div class="figure"><img src="${img.image_url}" style="max-width:100%;height:auto;" />`;
+      if (img.caption) body += `<p class="caption">${img.caption}</p>`;
+      body += `</div>`;
+    }
+
+    if (sec.key === "abstract") {
+      body += `<p class="keywords"><strong>Keywords:</strong> ${paper.keywords?.join(", ") || ""}</p>`;
+    }
+  }
 
   printWindow.document.write(`
     <html><head><title>${paper.title || "Paper"}</title>
@@ -94,19 +198,10 @@ export function downloadPdf(paper: Paper) {
       h2 { font-size: ${size + 2}pt; margin-top: 24px; }
       .keywords { font-style: italic; margin-bottom: 20px; }
       p { text-align: justify; margin-bottom: 12px; }
-    </style></head><body>
-    <h1>${paper.title || "Untitled"}</h1>
-    <h2>Abstract</h2>${formatText(paper.abstract)}
-    <p class="keywords"><strong>Keywords:</strong> ${paper.keywords?.join(", ") || ""}</p>
-    <h2>1. Introduction</h2>${formatText(paper.introduction)}
-    <h2>2. Literature Review</h2>${formatText(paper.literature_review)}
-    <h2>3. Methodology</h2>${formatText(paper.methodology)}
-    <h2>4. Implementation</h2>${formatText(paper.implementation)}
-    <h2>5. Results and Discussion</h2>${formatText(paper.results)}
-    <h2>6. Conclusion</h2>${formatText(paper.conclusion)}
-    <h2>7. Future Work</h2>${formatText(paper.future_work)}
-    <h2>References</h2>${formatText(paper.references_list)}
-    </body></html>
+      .figure { text-align: center; margin: 16px 0; }
+      .figure img { max-width: 100%; border: 1px solid #ddd; }
+      .caption { font-style: italic; font-size: ${size - 1}pt; margin-top: 4px; }
+    </style></head><body>${body}</body></html>
   `);
   printWindow.document.close();
   printWindow.focus();
