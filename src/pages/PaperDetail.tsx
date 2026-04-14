@@ -11,6 +11,20 @@ import { ArrowLeft } from "lucide-react";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
 import { PageTransition, HoverCard } from "@/components/MotionWrappers";
+import { PaperImageUpload } from "@/components/PaperImageUpload";
+
+const SECTIONS = [
+  { key: "abstract", heading: "Abstract" },
+  { key: null, heading: null }, // keywords row
+  { key: "introduction", heading: "1. Introduction" },
+  { key: "literature_review", heading: "2. Literature Review" },
+  { key: "methodology", heading: "3. Methodology" },
+  { key: "implementation", heading: "4. Implementation" },
+  { key: "results", heading: "5. Results and Discussion" },
+  { key: "conclusion", heading: "6. Conclusion" },
+  { key: "future_work", heading: "7. Future Work" },
+  { key: "references_list", heading: "References" },
+] as const;
 
 const PaperDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -20,6 +34,20 @@ const PaperDetail = () => {
     queryKey: ["paper", id],
     queryFn: async () => {
       const { data, error } = await supabase.from("papers").select("*").eq("id", id!).single();
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!id && !!user,
+  });
+
+  const { data: paperImages = [], refetch: refetchImages } = useQuery({
+    queryKey: ["paper-images", id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("paper_images")
+        .select("*")
+        .eq("paper_id", id!)
+        .order("position");
       if (error) throw error;
       return data;
     },
@@ -61,29 +89,46 @@ const PaperDetail = () => {
           >
             <Card className="bg-white text-black p-8 lg:p-12 rounded-lg shadow-2xl">
               <h1 className="text-2xl font-bold text-center mb-6 font-serif">{paper.title}</h1>
-              {[
-                ["Abstract", paper.abstract],
-                [null, paper.keywords ? `**Keywords:** ${paper.keywords.join(", ")}` : null],
-                ["1. Introduction", paper.introduction],
-                ["2. Literature Review", paper.literature_review],
-                ["3. Methodology", paper.methodology],
-                ["4. Implementation", paper.implementation],
-                ["5. Results and Discussion", paper.results],
-                ["6. Conclusion", paper.conclusion],
-                ["7. Future Work", paper.future_work],
-                ["References", paper.references_list],
-              ].map(([heading, content], i) => content && (
-                <motion.div
-                  key={i}
-                  className="mb-5"
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.1 + i * 0.05 }}
-                >
-                  {heading && <h2 className="text-lg font-bold font-serif mb-2">{heading}</h2>}
-                  <p className="text-sm leading-relaxed whitespace-pre-line">{content}</p>
-                </motion.div>
-              ))}
+              {SECTIONS.map((sec, i) => {
+                // Keywords row
+                if (sec.key === null) {
+                  return paper.keywords ? (
+                    <motion.div
+                      key="keywords"
+                      className="mb-5"
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.1 + i * 0.05 }}
+                    >
+                      <p className="text-sm leading-relaxed whitespace-pre-line">
+                        <strong>Keywords:</strong> {paper.keywords.join(", ")}
+                      </p>
+                    </motion.div>
+                  ) : null;
+                }
+
+                const content = paper[sec.key as keyof typeof paper] as string | null;
+                if (!content) return null;
+
+                return (
+                  <motion.div
+                    key={sec.key}
+                    className="mb-5"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.1 + i * 0.05 }}
+                  >
+                    <h2 className="text-lg font-bold font-serif mb-2">{sec.heading}</h2>
+                    <p className="text-sm leading-relaxed whitespace-pre-line">{content}</p>
+                    <PaperImageUpload
+                      paperId={paper.id}
+                      section={sec.key!}
+                      images={paperImages}
+                      onImageAdded={refetchImages}
+                    />
+                  </motion.div>
+                );
+              })}
             </Card>
           </motion.div>
 
@@ -128,10 +173,10 @@ const PaperDetail = () => {
                 <CardHeader><CardTitle className="text-lg">Download</CardTitle></CardHeader>
                 <CardContent className="space-y-2">
                   <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-                    <Button className="w-full" onClick={() => downloadPdf(paper)}>Download PDF</Button>
+                    <Button className="w-full" onClick={() => downloadPdf(paper, paperImages)}>Download PDF</Button>
                   </motion.div>
                   <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-                    <Button variant="outline" className="w-full" onClick={() => downloadDocx(paper)}>Download DOCX</Button>
+                    <Button variant="outline" className="w-full" onClick={() => downloadDocx(paper, paperImages)}>Download DOCX</Button>
                   </motion.div>
                   <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
                     <Button variant="outline" className="w-full" onClick={() => downloadTxt(paper)}>Download TXT</Button>
