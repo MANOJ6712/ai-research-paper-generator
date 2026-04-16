@@ -3,8 +3,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Slider } from "@/components/ui/slider";
 import { useToast } from "@/hooks/use-toast";
-import { ImagePlus, Loader2, X, Trash2, Crop, Check } from "lucide-react";
+import { ImagePlus, Loader2, X, Trash2, Crop, Check, Maximize2 } from "lucide-react";
 import ReactCrop, { type Crop as CropType, type PixelCrop } from "react-image-crop";
 import "react-image-crop/dist/ReactCrop.css";
 import {
