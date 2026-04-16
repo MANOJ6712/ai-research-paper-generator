@@ -1,0 +1,1 @@
+ALTER TABLE public.paper_images ADD COLUMN display_width integer NOT NULL DEFAULT 100;
