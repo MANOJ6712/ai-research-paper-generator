@@ -1,10 +1,19 @@
-import { useState } from "react";
+import { useState, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { ImagePlus, Loader2, X, Trash2 } from "lucide-react";
+import { ImagePlus, Loader2, X, Trash2, Crop, Check } from "lucide-react";
+import ReactCrop, { type Crop as CropType, type PixelCrop } from "react-image-crop";
+import "react-image-crop/dist/ReactCrop.css";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
 
 interface PaperImage {
   id: string;
@@ -21,6 +30,29 @@ interface PaperImageUploadProps {
   onImageAdded: () => void;
 }
 
+function getCroppedBlob(image: HTMLImageElement, crop: PixelCrop): Promise<Blob> {
+  const canvas = document.createElement("canvas");
+  const scaleX = image.naturalWidth / image.width;
+  const scaleY = image.naturalHeight / image.height;
+  canvas.width = crop.width * scaleX;
+  canvas.height = crop.height * scaleY;
+  const ctx = canvas.getContext("2d")!;
+  ctx.drawImage(
+    image,
+    crop.x * scaleX,
+    crop.y * scaleY,
+    crop.width * scaleX,
+    crop.height * scaleY,
+    0,
+    0,
+    canvas.width,
+    canvas.height
+  );
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Crop failed"))), "image/png");
+  });
+}
+
 export function PaperImageUpload({ paperId, section, images, onImageAdded }: PaperImageUploadProps) {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -28,20 +60,36 @@ export function PaperImageUpload({ paperId, section, images, onImageAdded }: Pap
   const [showUpload, setShowUpload] = useState(false);
   const [caption, setCaption] = useState("");
 
+  // Crop state
+  const [cropDialogOpen, setCropDialogOpen] = useState(false);
+  const [imgSrc, setImgSrc] = useState("");
+  const [crop, setCrop] = useState<CropType>();
+  const [completedCrop, setCompletedCrop] = useState<PixelCrop>();
+  const [originalFile, setOriginalFile] = useState<File | null>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
+
   const sectionImages = images.filter((img) => img.section === section);
 
-  const handleUpload = async (file: File) => {
+  const onFileSelected = (file: File) => {
+    setOriginalFile(file);
+    const reader = new FileReader();
+    reader.onload = () => {
+      setImgSrc(reader.result as string);
+      setCrop(undefined);
+      setCompletedCrop(undefined);
+      setCropDialogOpen(true);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleUpload = useCallback(async (blob: Blob, ext: string) => {
     if (!user) return;
     setUploading(true);
-
     try {
-      const ext = file.name.split(".").pop();
       const path = `${user.id}/${paperId}/${section}-${Date.now()}.${ext}`;
-
       const { error: uploadError } = await supabase.storage
         .from("paper-images")
-        .upload(path, file);
-
+        .upload(path, blob);
       if (uploadError) throw uploadError;
 
       const { data: { publicUrl } } = supabase.storage
@@ -56,7 +104,6 @@ export function PaperImageUpload({ paperId, section, images, onImageAdded }: Pap
         section,
         position: sectionImages.length,
       });
-
       if (dbError) throw dbError;
 
       setCaption("");
@@ -68,6 +115,31 @@ export function PaperImageUpload({ paperId, section, images, onImageAdded }: Pap
     } finally {
       setUploading(false);
     }
+  }, [user, paperId, section, caption, sectionImages.length, onImageAdded, toast]);
+
+  const handleCropConfirm = async () => {
+    if (!originalFile) return;
+    if (completedCrop && imgRef.current) {
+      try {
+        const croppedBlob = await getCroppedBlob(imgRef.current, completedCrop);
+        setCropDialogOpen(false);
+        await handleUpload(croppedBlob, "png");
+      } catch {
+        toast({ title: "Crop failed", variant: "destructive" });
+      }
+    } else {
+      // No crop selected, upload original
+      setCropDialogOpen(false);
+      const ext = originalFile.name.split(".").pop() || "png";
+      await handleUpload(originalFile, ext);
+    }
+  };
+
+  const handleSkipCrop = async () => {
+    if (!originalFile) return;
+    setCropDialogOpen(false);
+    const ext = originalFile.name.split(".").pop() || "png";
+    await handleUpload(originalFile, ext);
   };
 
   const handleDelete = async (imageId: string) => {
@@ -129,7 +201,7 @@ export function PaperImageUpload({ paperId, section, images, onImageAdded }: Pap
             type="file"
             accept="image/*"
             className="hidden"
-            onChange={(e) => e.target.files?.[0] && handleUpload(e.target.files[0])}
+            onChange={(e) => e.target.files?.[0] && onFileSelected(e.target.files[0])}
           />
         </div>
       ) : (
@@ -140,6 +212,42 @@ export function PaperImageUpload({ paperId, section, images, onImageAdded }: Pap
           <ImagePlus className="h-3 w-3" /> Add Image
         </button>
       )}
+
+      {/* Crop Dialog */}
+      <Dialog open={cropDialogOpen} onOpenChange={setCropDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Crop className="h-4 w-4" /> Crop Image
+            </DialogTitle>
+          </DialogHeader>
+          <div className="flex justify-center max-h-[60vh] overflow-auto">
+            {imgSrc && (
+              <ReactCrop
+                crop={crop}
+                onChange={(c) => setCrop(c)}
+                onComplete={(c) => setCompletedCrop(c)}
+              >
+                <img
+                  ref={imgRef}
+                  src={imgSrc}
+                  alt="Crop preview"
+                  style={{ maxHeight: "55vh", maxWidth: "100%" }}
+                />
+              </ReactCrop>
+            )}
+          </div>
+          <DialogFooter className="flex gap-2 sm:gap-2">
+            <Button variant="outline" size="sm" onClick={handleSkipCrop} disabled={uploading}>
+              Skip Crop
+            </Button>
+            <Button size="sm" onClick={handleCropConfirm} disabled={uploading}>
+              {uploading ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Check className="h-3 w-3 mr-1" />}
+              {completedCrop ? "Crop & Upload" : "Upload"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
