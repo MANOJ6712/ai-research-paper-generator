@@ -3,8 +3,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Slider } from "@/components/ui/slider";
 import { useToast } from "@/hooks/use-toast";
-import { ImagePlus, Loader2, X, Trash2, Crop, Check } from "lucide-react";
+import { ImagePlus, Loader2, X, Trash2, Crop, Check, Maximize2 } from "lucide-react";
 import ReactCrop, { type Crop as CropType, type PixelCrop } from "react-image-crop";
 import "react-image-crop/dist/ReactCrop.css";
 import {
@@ -21,6 +22,7 @@ interface PaperImage {
   caption: string | null;
   section: string;
   position: number;
+  display_width: number;
 }
 
 interface PaperImageUploadProps {
@@ -51,6 +53,63 @@ function getCroppedBlob(image: HTMLImageElement, crop: PixelCrop): Promise<Blob>
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Crop failed"))), "image/png");
   });
+}
+
+function ImageWithResize({ img, onDelete, onImageAdded }: { img: PaperImage; onDelete: (id: string) => void; onImageAdded: () => void }) {
+  const [width, setWidth] = useState(img.display_width ?? 100);
+  const [showResize, setShowResize] = useState(false);
+  const { toast } = useToast();
+
+  const saveWidth = async (val: number) => {
+    setWidth(val);
+    const { error } = await supabase.from("paper_images").update({ display_width: val }).eq("id", img.id);
+    if (error) toast({ title: "Failed to save size", variant: "destructive" });
+    else onImageAdded();
+  };
+
+  return (
+    <div className="relative group mb-3">
+      <div style={{ width: `${width}%` }} className="mx-auto transition-all">
+        <img
+          src={img.image_url}
+          alt={img.caption || "Paper figure"}
+          className="w-full rounded border border-border"
+        />
+      </div>
+      {img.caption && (
+        <p className="text-xs text-center italic text-muted-foreground mt-1">{img.caption}</p>
+      )}
+      <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+        <button
+          onClick={() => setShowResize(!showResize)}
+          className="bg-muted text-foreground rounded-full p-1"
+          title="Resize image"
+        >
+          <Maximize2 className="h-3 w-3" />
+        </button>
+        <button
+          onClick={() => onDelete(img.id)}
+          className="bg-destructive text-destructive-foreground rounded-full p-1"
+        >
+          <Trash2 className="h-3 w-3" />
+        </button>
+      </div>
+      {showResize && (
+        <div className="flex items-center gap-2 mt-2 px-4">
+          <span className="text-xs text-muted-foreground w-8">{width}%</span>
+          <Slider
+            value={[width]}
+            onValueChange={([v]) => setWidth(v)}
+            onValueCommit={([v]) => saveWidth(v)}
+            min={20}
+            max={100}
+            step={5}
+            className="flex-1"
+          />
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function PaperImageUpload({ paperId, section, images, onImageAdded }: PaperImageUploadProps) {
@@ -155,22 +214,7 @@ export function PaperImageUpload({ paperId, section, images, onImageAdded }: Pap
   return (
     <div className="my-3">
       {sectionImages.map((img) => (
-        <div key={img.id} className="relative group mb-3">
-          <img
-            src={img.image_url}
-            alt={img.caption || "Paper figure"}
-            className="max-w-full rounded border border-border"
-          />
-          {img.caption && (
-            <p className="text-xs text-center italic text-muted-foreground mt-1">{img.caption}</p>
-          )}
-          <button
-            onClick={() => handleDelete(img.id)}
-            className="absolute top-2 right-2 bg-destructive text-destructive-foreground rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
-          >
-            <Trash2 className="h-3 w-3" />
-          </button>
-        </div>
+        <ImageWithResize key={img.id} img={img} onDelete={handleDelete} onImageAdded={onImageAdded} />
       ))}
 
       {showUpload ? (
