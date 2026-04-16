@@ -157,22 +157,7 @@ export function PaperImageUpload({ paperId, section, images, onImageAdded }: Pap
   return (
     <div className="my-3">
       {sectionImages.map((img) => (
-        <div key={img.id} className="relative group mb-3">
-          <img
-            src={img.image_url}
-            alt={img.caption || "Paper figure"}
-            className="max-w-full rounded border border-border"
-          />
-          {img.caption && (
-            <p className="text-xs text-center italic text-muted-foreground mt-1">{img.caption}</p>
-          )}
-          <button
-            onClick={() => handleDelete(img.id)}
-            className="absolute top-2 right-2 bg-destructive text-destructive-foreground rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
-          >
-            <Trash2 className="h-3 w-3" />
-          </button>
-        </div>
+        <ImageWithResize key={img.id} img={img} onDelete={handleDelete} onImageAdded={onImageAdded} />
       ))}
 
       {showUpload ? (
