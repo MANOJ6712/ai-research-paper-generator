@@ -172,6 +172,7 @@ export function downloadPdf(paper: Paper, images: PaperImage[] = []) {
     { heading: "6. Conclusion", content: paper.conclusion, key: "conclusion" },
     { heading: "7. Future Work", content: paper.future_work, key: "future_work" },
     { heading: "References", content: paper.references_list, key: "references_list" },
+    { heading: "AI Authorship Disclosure", content: paper.ai_disclosure, key: "ai_disclosure" },
   ];
 
   let body = `<h1>${paper.title || "Untitled"}</h1>`;
