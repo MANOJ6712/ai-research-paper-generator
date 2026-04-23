@@ -35,6 +35,7 @@ export function downloadTxt(paper: Paper) {
     `\n6. CONCLUSION\n${paper.conclusion || ""}`,
     `\n7. FUTURE WORK\n${paper.future_work || ""}`,
     `\nREFERENCES\n${paper.references_list || ""}`,
+    `\nAI AUTHORSHIP DISCLOSURE\n${paper.ai_disclosure || ""}`,
   ];
   const blob = new Blob([sections.join("\n")], { type: "text/plain" });
   downloadBlob(blob, `${paper.title || "paper"}.txt`);
