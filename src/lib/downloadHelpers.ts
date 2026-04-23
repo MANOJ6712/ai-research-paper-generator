@@ -35,7 +35,6 @@ export function downloadTxt(paper: Paper) {
     `\n6. CONCLUSION\n${paper.conclusion || ""}`,
     `\n7. FUTURE WORK\n${paper.future_work || ""}`,
     `\nREFERENCES\n${paper.references_list || ""}`,
-    `\nAI AUTHORSHIP DISCLOSURE\n${paper.ai_disclosure || ""}`,
   ];
   const blob = new Blob([sections.join("\n")], { type: "text/plain" });
   downloadBlob(blob, `${paper.title || "paper"}.txt`);
@@ -105,7 +104,6 @@ export async function downloadDocx(paper: Paper, images: PaperImage[] = []) {
     { heading: "6. Conclusion", content: paper.conclusion, key: "conclusion" },
     { heading: "7. Future Work", content: paper.future_work, key: "future_work" },
     { heading: "References", content: paper.references_list, key: "references_list" },
-    { heading: "AI Authorship Disclosure", content: paper.ai_disclosure, key: "ai_disclosure" },
   ];
 
   const children: Paragraph[] = [
@@ -172,7 +170,6 @@ export function downloadPdf(paper: Paper, images: PaperImage[] = []) {
     { heading: "6. Conclusion", content: paper.conclusion, key: "conclusion" },
     { heading: "7. Future Work", content: paper.future_work, key: "future_work" },
     { heading: "References", content: paper.references_list, key: "references_list" },
-    { heading: "AI Authorship Disclosure", content: paper.ai_disclosure, key: "ai_disclosure" },
   ];
 
   let body = `<h1>${paper.title || "Untitled"}</h1>`;
