@@ -195,6 +195,7 @@ Return the same JSON structure. Return ONLY valid JSON.`);
         conclusion: humanized.conclusion,
         future_work: humanized.futureWork,
         references_list: humanized.referencesList,
+        ai_disclosure: aiDisclosure,
         source_zip_name: zipFileName,
         technical_domain: analysis.technicalDomain,
         languages_detected: analysis.languagesDetected,
