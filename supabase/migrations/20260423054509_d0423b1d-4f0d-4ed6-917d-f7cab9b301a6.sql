@@ -1,0 +1,1 @@
+ALTER TABLE public.papers ADD COLUMN ai_disclosure text;

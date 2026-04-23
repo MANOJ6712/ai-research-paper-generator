@@ -24,6 +24,7 @@ const SECTIONS = [
   { key: "conclusion", heading: "6. Conclusion" },
   { key: "future_work", heading: "7. Future Work" },
   { key: "references_list", heading: "References" },
+  { key: "ai_disclosure", heading: "AI Authorship Disclosure" },
 ] as const;
 
 const PaperDetail = () => {
