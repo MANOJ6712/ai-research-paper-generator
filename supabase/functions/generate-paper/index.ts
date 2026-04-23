@@ -81,48 +81,68 @@ ${codeContent.substring(0, 30000)}`);
 
     const analysis = parseJSON(step1Raw);
 
-    // STEP 2: Full Paper Draft
-    const step2Raw = await callAI(LOVABLE_API_KEY, `You are a PhD-level academic writer. Using this code analysis: ${JSON.stringify(analysis)}
-Write a complete research paper with these sections. Write each section fully.
-Return a JSON object:
+    // STEP 2: Full Paper Draft — honest project/technical report style
+    const step2Raw = await callAI(LOVABLE_API_KEY, `You are writing an HONEST technical project report (not a fabricated peer-reviewed paper) based on a real software project. Using this code analysis: ${JSON.stringify(analysis)}
+
+CRITICAL HONESTY RULES — follow strictly:
+1. DO NOT fabricate citations, author names, journal names, DOIs, page numbers, or years. If you are not certain a reference exists, do not include it.
+2. DO NOT invent experimental results, accuracy numbers, benchmark scores, datasets, user studies, or statistics that are not actually present in the source code.
+3. DO NOT claim novelty, state-of-the-art performance, or scientific contribution. Frame the work as an engineering project / implementation report.
+4. Only describe what the code actually does. If something is unknown, say "not measured", "out of scope", or "not evaluated in this report".
+5. Use qualitative, observational language ("the implementation demonstrates", "the system supports") instead of fabricated quantitative claims.
+6. The Literature Review section should be replaced with a "Background and Related Concepts" section that discusses general well-known techniques and standard textbook concepts WITHOUT fabricating specific citations.
+7. The References section should ONLY contain widely-known, verifiable sources: official documentation pages (e.g. React docs, Python docs, MDN), well-known textbooks, or standard RFCs/specifications. If you are not 100% sure a reference is real, OMIT it. Fewer real references is better than many fake ones. It is acceptable to return 3-5 references instead of 10.
+8. Add a clear "Limitations" note inside the Results section stating that no formal evaluation, user study, or benchmarking was performed and that claims are based on functional inspection of the implementation.
+
+Return a JSON object with these sections:
 {
-  "title": "string",
-  "abstract": "string (250 words)",
-  "keywords": ["6 keywords"],
-  "introduction": "string (500 words)",
-  "literatureReview": "string (600 words, cite 10 relevant papers with authors and years)",
-  "methodology": "string (600 words)",
-  "implementation": "string (500 words)",
-  "results": "string (400 words)",
-  "conclusion": "string (300 words)",
-  "futureWork": "string (200 words)",
-  "referencesList": "string (10 formatted references in ${formatSettings.citationStyle} format)"
+  "title": "string (descriptive, project-report style, no grand claims)",
+  "abstract": "string (~220 words, honest summary of what was built and what was NOT evaluated)",
+  "keywords": ["5-6 keywords"],
+  "introduction": "string (~450 words: motivation, problem context, scope of THIS implementation, explicit statement that this is an engineering/implementation report)",
+  "literatureReview": "string (~500 words titled 'Background and Related Concepts': general technical background only — NO fabricated citations, NO invented author-year references)",
+  "methodology": "string (~550 words: actual approach used in the code, tools, libraries, design decisions — only what is evidenced in the source)",
+  "implementation": "string (~500 words: concrete description of modules, data flow, components — grounded in the analyzed code)",
+  "results": "string (~350 words: qualitative description of working features + an explicit Limitations paragraph stating no empirical evaluation, no benchmarks, no user study were conducted)",
+  "conclusion": "string (~250 words: modest summary, no claims of novelty or superiority)",
+  "futureWork": "string (~180 words: realistic next steps including the evaluations that would be needed)",
+  "referencesList": "string (3-7 ONLY-verifiable references in ${formatSettings.citationStyle} format: official docs, standard textbooks, RFCs, language/framework documentation. NO fabricated journal articles.)"
 }
-Write in formal academic English. Use varied sentence structures.
-Use domain-specific terminology. Do NOT use words like:
-delve, leverage, revolutionize, cutting-edge, it is worth noting, in conclusion.
+
+Write in formal but honest academic English. Avoid hype words: delve, leverage, revolutionize, cutting-edge, novel, state-of-the-art, groundbreaking, paradigm-shifting, it is worth noting.
 Return ONLY valid JSON, no markdown.`);
 
     const draft = parseJSON(step2Raw);
 
-    // STEP 3: Plagiarism Reduction
-    const step3Raw = await callAI(LOVABLE_API_KEY, `You are an academic editor. Rewrite every section of this paper.
-Change all sentence structures completely. Convert passive to active voice.
-Replace generic academic phrases with domain-specific alternatives.
-Vary paragraph openings. Make every sentence structurally unique.
-Input paper JSON: ${JSON.stringify(draft)}
+    // STEP 3: De-duplication / structural rewriting (honesty preserved)
+    const step3Raw = await callAI(LOVABLE_API_KEY, `You are an academic editor. Rewrite every section of this technical report to vary sentence structure and reduce textual overlap with common sources.
+
+STRICT RULES:
+- DO NOT add new citations, author names, years, datasets, statistics, or experimental numbers.
+- DO NOT introduce claims of novelty, performance, or evaluation that were not in the input.
+- DO NOT remove the Limitations paragraph or the honest framing.
+- Only rephrase: change sentence structures, vary paragraph openings, convert passive to active where natural, replace generic filler with precise domain terms already present in the input.
+
+Input report JSON: ${JSON.stringify(draft)}
 Return the same JSON structure with rewritten content. Return ONLY valid JSON.`);
 
     const reduced = parseJSON(step3Raw);
 
-    // STEP 4: Humanization
-    const step4Raw = await callAI(LOVABLE_API_KEY, `Make this academic paper sound more human-written.
-Add hedging phrases like: suggests that, indicates, appears to, our experiments revealed.
-Add first-person researcher perspective: we observed, we implemented, our results show.
-Vary sentence lengths: mix short punchy sentences with longer complex ones.
-Add natural academic transitions between paragraphs.
-Remove any robotic or repetitive patterns.
-Input paper JSON: ${JSON.stringify(reduced)}
+    // STEP 4: Humanization (honesty preserved)
+    const step4Raw = await callAI(LOVABLE_API_KEY, `Make this technical report read as authentically human-authored without changing any factual content.
+
+STRICT RULES:
+- DO NOT add fabricated citations, numbers, datasets, or evaluation results.
+- DO NOT remove honesty disclaimers or the Limitations paragraph.
+- Keep all references exactly as provided (do not add new ones).
+
+Allowed edits:
+- Add appropriate hedging: "appears to", "in our implementation", "based on inspection of the code".
+- Use first-person developer perspective where natural: "we implemented", "we structured the module".
+- Vary sentence lengths and add natural transitions.
+- Remove robotic or repetitive patterns.
+
+Input report JSON: ${JSON.stringify(reduced)}
 Return the same JSON structure. Return ONLY valid JSON.`);
 
     const humanized = parseJSON(step4Raw);
