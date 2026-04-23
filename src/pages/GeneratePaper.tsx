@@ -352,6 +352,7 @@ const GeneratePaper = () => {
                     ["6. Conclusion", generatedPaper.conclusion],
                     ["7. Future Work", generatedPaper.future_work],
                     ["References", generatedPaper.references_list],
+                    ["AI Authorship Disclosure", generatedPaper.ai_disclosure],
                   ].map(([heading, content]) => content && (
                     <div key={heading as string} className="mb-4">
                       <h2 className="text-base font-bold font-serif mb-1">{heading}</h2>
