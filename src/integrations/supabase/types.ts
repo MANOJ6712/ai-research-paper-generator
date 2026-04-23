@@ -100,6 +100,7 @@ export type Database = {
         Row: {
           abstract: string | null
           ai_detection_score: number | null
+          ai_disclosure: string | null
           citation_style: string | null
           conclusion: string | null
           created_at: string | null
@@ -128,6 +129,7 @@ export type Database = {
         Insert: {
           abstract?: string | null
           ai_detection_score?: number | null
+          ai_disclosure?: string | null
           citation_style?: string | null
           conclusion?: string | null
           created_at?: string | null
@@ -156,6 +158,7 @@ export type Database = {
         Update: {
           abstract?: string | null
           ai_detection_score?: number | null
+          ai_disclosure?: string | null
           citation_style?: string | null
           conclusion?: string | null
           created_at?: string | null
