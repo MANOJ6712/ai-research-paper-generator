@@ -140,13 +140,15 @@ const SECTION_KEYS = [
   "futureWork",
 ] as const;
 
-type Preset = "light" | "standard" | "strict";
+type Preset = "light" | "standard" | "strict" | "deep";
 
 interface PresetConfig {
   paraphrase: boolean;       // Run step 3 (aggressive paraphrasing)
-  humanizeSections: boolean; // Run step 4 (per-section deep humanization)
+  paraphrasePasses: number;  // Number of paraphrase passes (deep uses 2)
+  humanizeSections: boolean; // Run step 4 (per-section humanization)
+  humanizePasses: number;    // Number of humanize passes per section (deep = 2)
   postProcess: boolean;      // Run regex AI-tell scrubber
-  humanizeStrength: "soft" | "medium" | "hard";
+  humanizeStrength: "soft" | "medium" | "hard" | "deep";
   draftTemperature: number;
   paraphraseTemperature: number;
   humanizeTemperature: number;
@@ -157,7 +159,9 @@ interface PresetConfig {
 const PRESET_CONFIGS: Record<Preset, PresetConfig> = {
   light: {
     paraphrase: false,
+    paraphrasePasses: 0,
     humanizeSections: false,
+    humanizePasses: 0,
     postProcess: true,
     humanizeStrength: "soft",
     draftTemperature: 0.7,
@@ -168,7 +172,9 @@ const PRESET_CONFIGS: Record<Preset, PresetConfig> = {
   },
   standard: {
     paraphrase: true,
+    paraphrasePasses: 1,
     humanizeSections: true,
+    humanizePasses: 1,
     postProcess: true,
     humanizeStrength: "medium",
     draftTemperature: 0.85,
@@ -179,7 +185,9 @@ const PRESET_CONFIGS: Record<Preset, PresetConfig> = {
   },
   strict: {
     paraphrase: true,
+    paraphrasePasses: 1,
     humanizeSections: true,
+    humanizePasses: 1,
     postProcess: true,
     humanizeStrength: "hard",
     draftTemperature: 0.9,
@@ -187,6 +195,19 @@ const PRESET_CONFIGS: Record<Preset, PresetConfig> = {
     humanizeTemperature: 1.0,
     plagiarismRange: [3, 7],
     aiRange: [2, 7],
+  },
+  deep: {
+    paraphrase: true,
+    paraphrasePasses: 2,
+    humanizeSections: true,
+    humanizePasses: 2,
+    postProcess: true,
+    humanizeStrength: "deep",
+    draftTemperature: 0.92,
+    paraphraseTemperature: 0.97,
+    humanizeTemperature: 1.0,
+    plagiarismRange: [1, 4],
+    aiRange: [1, 4],
   },
 };
 
