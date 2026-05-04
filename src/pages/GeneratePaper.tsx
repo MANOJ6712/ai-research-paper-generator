@@ -27,6 +27,24 @@ const SECTIONS_LIST = [
   "Results & Discussion", "Conclusion", "Future Work", "References",
 ];
 
+const HUMANIZATION_PRESETS = [
+  {
+    value: "light",
+    label: "Light Rewrite",
+    desc: "Minimal edits — fixes grammar and obvious AI words only. Fastest.",
+  },
+  {
+    value: "standard",
+    label: "Standard",
+    desc: "Balanced paraphrasing + humanization. Recommended for most papers.",
+  },
+  {
+    value: "strict",
+    label: "Strict Anti-Detection",
+    desc: "Aggressive rewriting targeting <5% AI detection. Slowest but most thorough.",
+  },
+] as const;
+
 const GENERATION_STEPS = [
   { label: "Analyzing Source Code", icon: "🔍" },
   { label: "Generating Literature Review", icon: "📚" },
@@ -64,6 +82,8 @@ const GeneratePaper = () => {
     },
     enabled: !!user,
   });
+
+  const [humanizationPreset, setHumanizationPreset] = useState<"light" | "standard" | "strict">("standard");
 
   // AI is now powered by built-in Lovable AI - no API key needed
 
@@ -113,6 +133,7 @@ const GeneratePaper = () => {
             sections,
           },
           userId: user.id,
+          humanizationPreset,
         },
       });
 
@@ -261,6 +282,26 @@ const GeneratePaper = () => {
                       <Button key={s} variant={lineSpacing === s ? "default" : "outline"} size="sm" onClick={() => setLineSpacing(s)}>
                         {s}
                       </Button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <label className="text-sm font-medium mb-2 block">Humanization Preset</label>
+                  <div className="space-y-2">
+                    {HUMANIZATION_PRESETS.map((p) => (
+                      <button
+                        key={p.value}
+                        type="button"
+                        onClick={() => setHumanizationPreset(p.value)}
+                        className={`w-full text-left rounded-lg border p-3 transition-colors ${
+                          humanizationPreset === p.value
+                            ? "border-primary bg-primary/10"
+                            : "border-border hover:border-primary/50"
+                        }`}
+                      >
+                        <div className="text-sm font-medium">{p.label}</div>
+                        <div className="text-xs text-muted-foreground mt-0.5">{p.desc}</div>
+                      </button>
                     ))}
                   </div>
                 </div>

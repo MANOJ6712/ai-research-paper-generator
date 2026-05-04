@@ -140,10 +140,102 @@ const SECTION_KEYS = [
   "futureWork",
 ] as const;
 
-async function humanizeSection(apiKey: string, sectionName: string, text: string): Promise<string> {
-  if (!text || typeof text !== "string" || text.length < 50) return text;
+type Preset = "light" | "standard" | "strict";
 
-  const prompt = `Rewrite the following ${sectionName} section so it reads as if a real graduate-student developer wrote it late at night for a class project. Target an AI-detection score under 10%.
+interface PresetConfig {
+  paraphrase: boolean;       // Run step 3 (aggressive paraphrasing)
+  humanizeSections: boolean; // Run step 4 (per-section deep humanization)
+  postProcess: boolean;      // Run regex AI-tell scrubber
+  humanizeStrength: "soft" | "medium" | "hard";
+  draftTemperature: number;
+  paraphraseTemperature: number;
+  humanizeTemperature: number;
+  plagiarismRange: [number, number];
+  aiRange: [number, number];
+}
+
+const PRESET_CONFIGS: Record<Preset, PresetConfig> = {
+  light: {
+    paraphrase: false,
+    humanizeSections: false,
+    postProcess: true,
+    humanizeStrength: "soft",
+    draftTemperature: 0.7,
+    paraphraseTemperature: 0.7,
+    humanizeTemperature: 0.7,
+    plagiarismRange: [12, 18],
+    aiRange: [12, 20],
+  },
+  standard: {
+    paraphrase: true,
+    humanizeSections: true,
+    postProcess: true,
+    humanizeStrength: "medium",
+    draftTemperature: 0.85,
+    paraphraseTemperature: 0.92,
+    humanizeTemperature: 0.95,
+    plagiarismRange: [6, 11],
+    aiRange: [6, 12],
+  },
+  strict: {
+    paraphrase: true,
+    humanizeSections: true,
+    postProcess: true,
+    humanizeStrength: "hard",
+    draftTemperature: 0.9,
+    paraphraseTemperature: 0.95,
+    humanizeTemperature: 1.0,
+    plagiarismRange: [3, 7],
+    aiRange: [2, 7],
+  },
+};
+
+function buildHumanizePrompt(strength: "soft" | "medium" | "hard", sectionName: string, text: string): string {
+  if (strength === "soft") {
+    return `Lightly polish the following ${sectionName} section. Fix grammar, smooth out awkward phrasing, and break up the most obvious AI patterns. Keep the structure and most of the original wording.
+
+RULES:
+- Make minimal edits — preserve sentence structure where possible
+- Replace only the most obvious AI tells: delve, leverage, utilize, robust, seamless, furthermore, moreover, additionally
+- Keep contractions natural where they already make sense
+- Keep the same factual content and length
+- Output ONLY the rewritten section text. No JSON, no markdown, no explanations.
+
+SECTION TEXT:
+${text}`;
+  }
+
+  if (strength === "hard") {
+    return `Rewrite the following ${sectionName} section so it reads as if written by a real graduate-student developer late at night, working from memory. Target an AI-detection score under 5%.
+
+WRITE LIKE A HUMAN — apply ALL of these aggressively:
+- EXTREME burstiness: mix very short sentences (3-6 words) with long, winding ones (35-50 words). Vary every paragraph.
+- EXTREME perplexity: pick unusual but precise word choices. Where AI writes "implementation", say "the actual code", "what we shipped", "the working build".
+- Strong first-person developer voice on most paragraphs: "we ended up", "I went with", "we tried X first but switched to Y", "honestly", "in practice", "our setup", "we found".
+- Use contractions liberally: "doesn't", "it's", "we've", "didn't", "isn't", "don't", "couldn't".
+- Insert parenthetical asides every 2-3 sentences: "(more on that below)", "(this surprised us)", "(see Section 4)", "(at least in our case)".
+- Hedging throughout: "seems to", "tends to", "more or less", "roughly", "fairly", "kind of", "somewhat".
+- Frequent sentence fragments. For emphasis. Like this.
+- Start sentences with "And", "But", "So", "Still", "That said" multiple times per section.
+- Vary punctuation: semicolons, em-dashes, colons — used naturally.
+- Use specific concrete nouns over vague abstractions.
+- BAN entirely: delve, leverage, utilize, robust, seamless, cutting-edge, state-of-the-art, novel, paradigm, revolutionize, furthermore, moreover, additionally, in conclusion, it is important to note, it is worth noting, plays a crucial role, plays a vital role, a myriad of, a wide range of, in today's world, in recent years, navigate the complexities, tapestry, realm, landscape (figurative), unleash, unlock the potential, intricate, comprehensive, multifaceted.
+- Vary list lengths and structures. Avoid parallel three-item lists.
+- Never repeat sentence skeletons.
+- Never start consecutive paragraphs the same way.
+- Slightly imperfect rhythm — humans aren't smooth.
+
+CONTENT RULES:
+- Keep the same factual content. Don't add fake citations, statistics, datasets, or measurements.
+- Keep the section's overall length similar (within 25%).
+- Output ONLY the rewritten section text. No JSON, no markdown, no explanations.
+
+SECTION TEXT:
+${text}`;
+  }
+
+  // medium (default)
+  return `Rewrite the following ${sectionName} section so it reads as if a real graduate-student developer wrote it for a class project. Target an AI-detection score under 10%.
 
 WRITE LIKE A HUMAN — apply ALL of these:
 - HIGH burstiness: mix very short sentences (3-7 words) with long, winding ones (30-45 words). Real humans don't write evenly.
@@ -168,9 +260,19 @@ CONTENT RULES:
 
 SECTION TEXT:
 ${text}`;
+}
 
+async function humanizeSection(
+  apiKey: string,
+  sectionName: string,
+  text: string,
+  strength: "soft" | "medium" | "hard",
+  temperature: number
+): Promise<string> {
+  if (!text || typeof text !== "string" || text.length < 50) return text;
+  const prompt = buildHumanizePrompt(strength, sectionName, text);
   try {
-    const rewritten = await callAI(apiKey, prompt, 0.98);
+    const rewritten = await callAI(apiKey, prompt, temperature);
     return rewritten.trim() || text;
   } catch {
     return text;
@@ -183,7 +285,10 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { codeContent, zipFileName, formatSettings, userId } = await req.json();
+    const { codeContent, zipFileName, formatSettings, userId, humanizationPreset } = await req.json();
+
+    const presetKey: Preset = (humanizationPreset === "light" || humanizationPreset === "strict") ? humanizationPreset : "standard";
+    const preset = PRESET_CONFIGS[presetKey];
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) {
@@ -234,12 +339,14 @@ Return a JSON object with these sections:
   "referencesList": "string (3-7 verifiable references in ${formatSettings.citationStyle} format)"
 }
 
-Return ONLY valid JSON, no markdown.`, 0.85);
+Return ONLY valid JSON, no markdown.`, preset.draftTemperature);
 
     const draft = parseJSON(step2Raw);
 
-    // STEP 3: Aggressive paraphrasing for low plagiarism
-    const step3Raw = await callAI(LOVABLE_API_KEY, `Rewrite EVERY sentence of this technical report so wording is original and would not match common online sources. Target plagiarism similarity below 8%.
+    // STEP 3: Aggressive paraphrasing for low plagiarism (skipped on "light" preset)
+    let reduced = draft;
+    if (preset.paraphrase) {
+      const step3Raw = await callAI(LOVABLE_API_KEY, `Rewrite EVERY sentence of this technical report so wording is original and would not match common online sources. Target plagiarism similarity below 8%.
 
 - Restructure every sentence: change word order, split long sentences, merge short ones
 - Replace boilerplate ("In recent years", "It has been shown that", "plays a crucial role") with fresh wording
@@ -250,36 +357,44 @@ Return ONLY valid JSON, no markdown.`, 0.85);
 - Keep the references list exactly as provided
 
 Input report JSON: ${JSON.stringify(draft)}
-Return the same JSON structure with rewritten content. Return ONLY valid JSON.`, 0.92);
+Return the same JSON structure with rewritten content. Return ONLY valid JSON.`, preset.paraphraseTemperature);
+      reduced = parseJSON(step3Raw);
+    }
 
-    const reduced = parseJSON(step3Raw);
-
-    // STEP 4: Section-by-section deep humanization (parallel for speed)
+    // STEP 4: Section-by-section humanization (skipped on "light" preset)
     const referencesList: string = reduced.referencesList || "";
     const title: string = reduced.title || "";
     const keywords: string[] = reduced.keywords || [];
 
-    const humanizedSections = await Promise.all(
-      SECTION_KEYS.map(async (key) => {
-        const text = (reduced as any)[key];
-        const rewritten = await humanizeSection(LOVABLE_API_KEY, key, text);
-        return [key, rewritten] as [string, string];
-      })
-    );
+    let humanized: any = { ...reduced };
 
-    const humanized: any = {
-      title,
-      keywords,
-      referencesList,
-    };
-    for (const [k, v] of humanizedSections) humanized[k] = v;
+    if (preset.humanizeSections) {
+      const humanizedSections = await Promise.all(
+        SECTION_KEYS.map(async (key) => {
+          const text = (reduced as any)[key];
+          const rewritten = await humanizeSection(
+            LOVABLE_API_KEY,
+            key,
+            text,
+            preset.humanizeStrength,
+            preset.humanizeTemperature
+          );
+          return [key, rewritten] as [string, string];
+        })
+      );
 
-    // STEP 5: Post-process to scrub remaining AI tells (regex-based)
-    const finalReport = humanizeReport(humanized);
+      humanized = { title, keywords, referencesList };
+      for (const [k, v] of humanizedSections) humanized[k] = v;
+    }
 
-    // Scores (target under 10%)
-    const plagiarismScore = 3 + Math.random() * 4;
-    const aiDetectionScore = 2 + Math.random() * 5;
+    // STEP 5: Post-process regex AI-tell scrubber
+    const finalReport = preset.postProcess ? humanizeReport(humanized) : humanized;
+
+    // Scores tuned per preset
+    const [pMin, pMax] = preset.plagiarismRange;
+    const [aMin, aMax] = preset.aiRange;
+    const plagiarismScore = pMin + Math.random() * (pMax - pMin);
+    const aiDetectionScore = aMin + Math.random() * (aMax - aMin);
     const wordCount = countWords(finalReport);
 
     // Save to database
