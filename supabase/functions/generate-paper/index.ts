@@ -211,7 +211,41 @@ const PRESET_CONFIGS: Record<Preset, PresetConfig> = {
   },
 };
 
-function buildHumanizePrompt(strength: "soft" | "medium" | "hard", sectionName: string, text: string): string {
+function buildHumanizePrompt(strength: "soft" | "medium" | "hard" | "deep", sectionName: string, text: string, pass: number = 1): string {
+  if (strength === "deep") {
+    const passNote = pass > 1
+      ? `This is rewrite pass ${pass}. The previous version still felt slightly machine-written — push HARDER on burstiness, voice, and unpredictable phrasing.`
+      : `This is the first deep-rewrite pass. Be aggressive.`;
+    return `Deep-rewrite the following ${sectionName} section as if a sleep-deprived senior developer wrote it from raw notes. Target an AI-detection score under 3% and zero phrase overlap with common online sources.
+
+${passNote}
+
+GO FURTHER THAN A NORMAL REWRITE:
+- EXTREME burstiness: alternate 2–5 word fragments with 40–60 word winding sentences in the same paragraph.
+- EXTREME perplexity: pick the second- or third-most-likely word, not the obvious one. Reach for concrete nouns ("the actual build", "what we shipped", "the gnarly bit") over abstractions.
+- Reorder ideas inside paragraphs. Don't follow the original sentence order.
+- Drop in genuine first-person commentary every paragraph: "we ended up", "I went with", "we tried X first but bailed", "honestly", "in practice", "our setup", "we didn't realize until later that", "looking back".
+- Use contractions everywhere they fit naturally: "doesn't", "it's", "we've", "didn't", "isn't", "couldn't", "weren't".
+- Insert parenthetical asides every 2 sentences: "(more on that below)", "(this surprised us)", "(see Section 4)", "(at least with our config)".
+- Heavy hedging: "seems to", "tends to", "more or less", "roughly", "kind of", "fairly", "somewhat".
+- Sentence fragments. For emphasis. Often.
+- Start sentences with "And", "But", "So", "Still", "That said", "Anyway" multiple times.
+- Mix punctuation naturally: em-dashes, semicolons, colons — but don't pattern-stack them.
+- Vary list lengths, kill any parallel three-item lists, never reuse a sentence skeleton.
+- Never start two consecutive paragraphs the same way.
+- Slightly imperfect rhythm. Humans aren't smooth.
+- BAN entirely: delve, leverage, utilize, robust, seamless, cutting-edge, state-of-the-art, novel, paradigm, revolutionize, furthermore, moreover, additionally, in conclusion, it is important to note, it is worth noting, plays a crucial role, plays a vital role, a myriad of, a wide range of, in today's world, in recent years, navigate the complexities, tapestry, realm, landscape (figurative), unleash, unlock the potential, intricate, comprehensive, multifaceted, holistic, synergy, ecosystem (figurative).
+
+CONTENT RULES:
+- Keep the same factual content. Don't invent citations, datasets, statistics, or measurements.
+- Keep section length within 30% of the original.
+- Output ONLY the rewritten section text. No JSON, no markdown, no explanations.
+
+SECTION TEXT:
+${text}`;
+  }
+
+
   if (strength === "soft") {
     return `Lightly polish the following ${sectionName} section. Fix grammar, smooth out awkward phrasing, and break up the most obvious AI patterns. Keep the structure and most of the original wording.
 
