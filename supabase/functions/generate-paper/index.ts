@@ -409,7 +409,12 @@ Return ONLY valid JSON, no markdown.`, preset.draftTemperature);
     // STEP 3: Aggressive paraphrasing for low plagiarism (skipped on "light" preset)
     let reduced = draft;
     if (preset.paraphrase) {
-      const step3Raw = await callAI(LOVABLE_API_KEY, `Rewrite EVERY sentence of this technical report so wording is original and would not match common online sources. Target plagiarism similarity below 8%.
+      const passes = Math.max(1, preset.paraphrasePasses);
+      for (let p = 1; p <= passes; p++) {
+        const passNote = p === 1
+          ? `Target plagiarism similarity below 8%.`
+          : `This is paraphrase pass ${p}. The previous pass still has detectable phrasing — restructure even more aggressively, change sentence boundaries, swap voice (active/passive), and replace any remaining stock phrasing.`;
+        const step3Raw = await callAI(LOVABLE_API_KEY, `Rewrite EVERY sentence of this technical report so wording is original and would not match common online sources. ${passNote}
 
 - Restructure every sentence: change word order, split long sentences, merge short ones
 - Replace boilerplate ("In recent years", "It has been shown that", "plays a crucial role") with fresh wording
@@ -419,9 +424,10 @@ Return ONLY valid JSON, no markdown.`, preset.draftTemperature);
 - Do NOT add new citations or statistics
 - Keep the references list exactly as provided
 
-Input report JSON: ${JSON.stringify(draft)}
+Input report JSON: ${JSON.stringify(reduced)}
 Return the same JSON structure with rewritten content. Return ONLY valid JSON.`, preset.paraphraseTemperature);
-      reduced = parseJSON(step3Raw);
+        reduced = parseJSON(step3Raw);
+      }
     }
 
     // STEP 4: Section-by-section humanization (skipped on "light" preset)
