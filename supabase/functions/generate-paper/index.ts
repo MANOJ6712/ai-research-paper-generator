@@ -321,17 +321,24 @@ async function humanizeSection(
   apiKey: string,
   sectionName: string,
   text: string,
-  strength: "soft" | "medium" | "hard",
-  temperature: number
+  strength: "soft" | "medium" | "hard" | "deep",
+  temperature: number,
+  passes: number = 1
 ): Promise<string> {
   if (!text || typeof text !== "string" || text.length < 50) return text;
-  const prompt = buildHumanizePrompt(strength, sectionName, text);
-  try {
-    const rewritten = await callAI(apiKey, prompt, temperature);
-    return rewritten.trim() || text;
-  } catch {
-    return text;
+  let current = text;
+  const totalPasses = Math.max(1, passes);
+  for (let i = 1; i <= totalPasses; i++) {
+    const prompt = buildHumanizePrompt(strength, sectionName, current, i);
+    try {
+      const rewritten = await callAI(apiKey, prompt, temperature);
+      const trimmed = rewritten.trim();
+      if (trimmed) current = trimmed;
+    } catch {
+      // keep current on failure
+    }
   }
+  return current;
 }
 
 Deno.serve(async (req) => {
