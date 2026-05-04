@@ -88,7 +88,7 @@ const GeneratePaper = () => {
     enabled: !!user,
   });
 
-  const [humanizationPreset, setHumanizationPreset] = useState<"light" | "standard" | "strict">("standard");
+  const [humanizationPreset, setHumanizationPreset] = useState<"light" | "standard" | "strict" | "deep">("standard");
 
   // AI is now powered by built-in Lovable AI - no API key needed
 
