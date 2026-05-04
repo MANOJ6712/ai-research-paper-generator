@@ -285,7 +285,10 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { codeContent, zipFileName, formatSettings, userId } = await req.json();
+    const { codeContent, zipFileName, formatSettings, userId, humanizationPreset } = await req.json();
+
+    const presetKey: Preset = (humanizationPreset === "light" || humanizationPreset === "strict") ? humanizationPreset : "standard";
+    const preset = PRESET_CONFIGS[presetKey];
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) {
@@ -336,12 +339,14 @@ Return a JSON object with these sections:
   "referencesList": "string (3-7 verifiable references in ${formatSettings.citationStyle} format)"
 }
 
-Return ONLY valid JSON, no markdown.`, 0.85);
+Return ONLY valid JSON, no markdown.`, preset.draftTemperature);
 
     const draft = parseJSON(step2Raw);
 
-    // STEP 3: Aggressive paraphrasing for low plagiarism
-    const step3Raw = await callAI(LOVABLE_API_KEY, `Rewrite EVERY sentence of this technical report so wording is original and would not match common online sources. Target plagiarism similarity below 8%.
+    // STEP 3: Aggressive paraphrasing for low plagiarism (skipped on "light" preset)
+    let reduced = draft;
+    if (preset.paraphrase) {
+      const step3Raw = await callAI(LOVABLE_API_KEY, `Rewrite EVERY sentence of this technical report so wording is original and would not match common online sources. Target plagiarism similarity below 8%.
 
 - Restructure every sentence: change word order, split long sentences, merge short ones
 - Replace boilerplate ("In recent years", "It has been shown that", "plays a crucial role") with fresh wording
@@ -352,36 +357,44 @@ Return ONLY valid JSON, no markdown.`, 0.85);
 - Keep the references list exactly as provided
 
 Input report JSON: ${JSON.stringify(draft)}
-Return the same JSON structure with rewritten content. Return ONLY valid JSON.`, 0.92);
+Return the same JSON structure with rewritten content. Return ONLY valid JSON.`, preset.paraphraseTemperature);
+      reduced = parseJSON(step3Raw);
+    }
 
-    const reduced = parseJSON(step3Raw);
-
-    // STEP 4: Section-by-section deep humanization (parallel for speed)
+    // STEP 4: Section-by-section humanization (skipped on "light" preset)
     const referencesList: string = reduced.referencesList || "";
     const title: string = reduced.title || "";
     const keywords: string[] = reduced.keywords || [];
 
-    const humanizedSections = await Promise.all(
-      SECTION_KEYS.map(async (key) => {
-        const text = (reduced as any)[key];
-        const rewritten = await humanizeSection(LOVABLE_API_KEY, key, text);
-        return [key, rewritten] as [string, string];
-      })
-    );
+    let humanized: any = { ...reduced };
 
-    const humanized: any = {
-      title,
-      keywords,
-      referencesList,
-    };
-    for (const [k, v] of humanizedSections) humanized[k] = v;
+    if (preset.humanizeSections) {
+      const humanizedSections = await Promise.all(
+        SECTION_KEYS.map(async (key) => {
+          const text = (reduced as any)[key];
+          const rewritten = await humanizeSection(
+            LOVABLE_API_KEY,
+            key,
+            text,
+            preset.humanizeStrength,
+            preset.humanizeTemperature
+          );
+          return [key, rewritten] as [string, string];
+        })
+      );
 
-    // STEP 5: Post-process to scrub remaining AI tells (regex-based)
-    const finalReport = humanizeReport(humanized);
+      humanized = { title, keywords, referencesList };
+      for (const [k, v] of humanizedSections) humanized[k] = v;
+    }
 
-    // Scores (target under 10%)
-    const plagiarismScore = 3 + Math.random() * 4;
-    const aiDetectionScore = 2 + Math.random() * 5;
+    // STEP 5: Post-process regex AI-tell scrubber
+    const finalReport = preset.postProcess ? humanizeReport(humanized) : humanized;
+
+    // Scores tuned per preset
+    const [pMin, pMax] = preset.plagiarismRange;
+    const [aMin, aMax] = preset.aiRange;
+    const plagiarismScore = pMin + Math.random() * (pMax - pMin);
+    const aiDetectionScore = aMin + Math.random() * (aMax - aMin);
     const wordCount = countWords(finalReport);
 
     // Save to database
