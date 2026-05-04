@@ -27,6 +27,24 @@ const SECTIONS_LIST = [
   "Results & Discussion", "Conclusion", "Future Work", "References",
 ];
 
+const HUMANIZATION_PRESETS = [
+  {
+    value: "light",
+    label: "Light Rewrite",
+    desc: "Minimal edits — fixes grammar and obvious AI words only. Fastest.",
+  },
+  {
+    value: "standard",
+    label: "Standard",
+    desc: "Balanced paraphrasing + humanization. Recommended for most papers.",
+  },
+  {
+    value: "strict",
+    label: "Strict Anti-Detection",
+    desc: "Aggressive rewriting targeting <5% AI detection. Slowest but most thorough.",
+  },
+] as const;
+
 const GENERATION_STEPS = [
   { label: "Analyzing Source Code", icon: "🔍" },
   { label: "Generating Literature Review", icon: "📚" },
@@ -64,6 +82,8 @@ const GeneratePaper = () => {
     },
     enabled: !!user,
   });
+
+  const [humanizationPreset, setHumanizationPreset] = useState<"light" | "standard" | "strict">("standard");
 
   // AI is now powered by built-in Lovable AI - no API key needed
 
@@ -113,6 +133,7 @@ const GeneratePaper = () => {
             sections,
           },
           userId: user.id,
+          humanizationPreset,
         },
       });
 
