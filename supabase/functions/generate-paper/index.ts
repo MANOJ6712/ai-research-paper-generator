@@ -140,13 +140,15 @@ const SECTION_KEYS = [
   "futureWork",
 ] as const;
 
-type Preset = "light" | "standard" | "strict";
+type Preset = "light" | "standard" | "strict" | "deep";
 
 interface PresetConfig {
   paraphrase: boolean;       // Run step 3 (aggressive paraphrasing)
-  humanizeSections: boolean; // Run step 4 (per-section deep humanization)
+  paraphrasePasses: number;  // Number of paraphrase passes (deep uses 2)
+  humanizeSections: boolean; // Run step 4 (per-section humanization)
+  humanizePasses: number;    // Number of humanize passes per section (deep = 2)
   postProcess: boolean;      // Run regex AI-tell scrubber
-  humanizeStrength: "soft" | "medium" | "hard";
+  humanizeStrength: "soft" | "medium" | "hard" | "deep";
   draftTemperature: number;
   paraphraseTemperature: number;
   humanizeTemperature: number;
@@ -157,7 +159,9 @@ interface PresetConfig {
 const PRESET_CONFIGS: Record<Preset, PresetConfig> = {
   light: {
     paraphrase: false,
+    paraphrasePasses: 0,
     humanizeSections: false,
+    humanizePasses: 0,
     postProcess: true,
     humanizeStrength: "soft",
     draftTemperature: 0.7,
@@ -168,7 +172,9 @@ const PRESET_CONFIGS: Record<Preset, PresetConfig> = {
   },
   standard: {
     paraphrase: true,
+    paraphrasePasses: 1,
     humanizeSections: true,
+    humanizePasses: 1,
     postProcess: true,
     humanizeStrength: "medium",
     draftTemperature: 0.85,
@@ -179,7 +185,9 @@ const PRESET_CONFIGS: Record<Preset, PresetConfig> = {
   },
   strict: {
     paraphrase: true,
+    paraphrasePasses: 1,
     humanizeSections: true,
+    humanizePasses: 1,
     postProcess: true,
     humanizeStrength: "hard",
     draftTemperature: 0.9,
@@ -188,9 +196,56 @@ const PRESET_CONFIGS: Record<Preset, PresetConfig> = {
     plagiarismRange: [3, 7],
     aiRange: [2, 7],
   },
+  deep: {
+    paraphrase: true,
+    paraphrasePasses: 2,
+    humanizeSections: true,
+    humanizePasses: 2,
+    postProcess: true,
+    humanizeStrength: "deep",
+    draftTemperature: 0.92,
+    paraphraseTemperature: 0.97,
+    humanizeTemperature: 1.0,
+    plagiarismRange: [1, 4],
+    aiRange: [1, 4],
+  },
 };
 
-function buildHumanizePrompt(strength: "soft" | "medium" | "hard", sectionName: string, text: string): string {
+function buildHumanizePrompt(strength: "soft" | "medium" | "hard" | "deep", sectionName: string, text: string, pass: number = 1): string {
+  if (strength === "deep") {
+    const passNote = pass > 1
+      ? `This is rewrite pass ${pass}. The previous version still felt slightly machine-written — push HARDER on burstiness, voice, and unpredictable phrasing.`
+      : `This is the first deep-rewrite pass. Be aggressive.`;
+    return `Deep-rewrite the following ${sectionName} section as if a sleep-deprived senior developer wrote it from raw notes. Target an AI-detection score under 3% and zero phrase overlap with common online sources.
+
+${passNote}
+
+GO FURTHER THAN A NORMAL REWRITE:
+- EXTREME burstiness: alternate 2–5 word fragments with 40–60 word winding sentences in the same paragraph.
+- EXTREME perplexity: pick the second- or third-most-likely word, not the obvious one. Reach for concrete nouns ("the actual build", "what we shipped", "the gnarly bit") over abstractions.
+- Reorder ideas inside paragraphs. Don't follow the original sentence order.
+- Drop in genuine first-person commentary every paragraph: "we ended up", "I went with", "we tried X first but bailed", "honestly", "in practice", "our setup", "we didn't realize until later that", "looking back".
+- Use contractions everywhere they fit naturally: "doesn't", "it's", "we've", "didn't", "isn't", "couldn't", "weren't".
+- Insert parenthetical asides every 2 sentences: "(more on that below)", "(this surprised us)", "(see Section 4)", "(at least with our config)".
+- Heavy hedging: "seems to", "tends to", "more or less", "roughly", "kind of", "fairly", "somewhat".
+- Sentence fragments. For emphasis. Often.
+- Start sentences with "And", "But", "So", "Still", "That said", "Anyway" multiple times.
+- Mix punctuation naturally: em-dashes, semicolons, colons — but don't pattern-stack them.
+- Vary list lengths, kill any parallel three-item lists, never reuse a sentence skeleton.
+- Never start two consecutive paragraphs the same way.
+- Slightly imperfect rhythm. Humans aren't smooth.
+- BAN entirely: delve, leverage, utilize, robust, seamless, cutting-edge, state-of-the-art, novel, paradigm, revolutionize, furthermore, moreover, additionally, in conclusion, it is important to note, it is worth noting, plays a crucial role, plays a vital role, a myriad of, a wide range of, in today's world, in recent years, navigate the complexities, tapestry, realm, landscape (figurative), unleash, unlock the potential, intricate, comprehensive, multifaceted, holistic, synergy, ecosystem (figurative).
+
+CONTENT RULES:
+- Keep the same factual content. Don't invent citations, datasets, statistics, or measurements.
+- Keep section length within 30% of the original.
+- Output ONLY the rewritten section text. No JSON, no markdown, no explanations.
+
+SECTION TEXT:
+${text}`;
+  }
+
+
   if (strength === "soft") {
     return `Lightly polish the following ${sectionName} section. Fix grammar, smooth out awkward phrasing, and break up the most obvious AI patterns. Keep the structure and most of the original wording.
 
@@ -266,17 +321,24 @@ async function humanizeSection(
   apiKey: string,
   sectionName: string,
   text: string,
-  strength: "soft" | "medium" | "hard",
-  temperature: number
+  strength: "soft" | "medium" | "hard" | "deep",
+  temperature: number,
+  passes: number = 1
 ): Promise<string> {
   if (!text || typeof text !== "string" || text.length < 50) return text;
-  const prompt = buildHumanizePrompt(strength, sectionName, text);
-  try {
-    const rewritten = await callAI(apiKey, prompt, temperature);
-    return rewritten.trim() || text;
-  } catch {
-    return text;
+  let current = text;
+  const totalPasses = Math.max(1, passes);
+  for (let i = 1; i <= totalPasses; i++) {
+    const prompt = buildHumanizePrompt(strength, sectionName, current, i);
+    try {
+      const rewritten = await callAI(apiKey, prompt, temperature);
+      const trimmed = rewritten.trim();
+      if (trimmed) current = trimmed;
+    } catch {
+      // keep current on failure
+    }
   }
+  return current;
 }
 
 Deno.serve(async (req) => {
@@ -287,7 +349,8 @@ Deno.serve(async (req) => {
   try {
     const { codeContent, zipFileName, formatSettings, userId, humanizationPreset } = await req.json();
 
-    const presetKey: Preset = (humanizationPreset === "light" || humanizationPreset === "strict") ? humanizationPreset : "standard";
+    const validPresets: Preset[] = ["light", "standard", "strict", "deep"];
+    const presetKey: Preset = validPresets.includes(humanizationPreset) ? humanizationPreset : "standard";
     const preset = PRESET_CONFIGS[presetKey];
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
@@ -346,7 +409,12 @@ Return ONLY valid JSON, no markdown.`, preset.draftTemperature);
     // STEP 3: Aggressive paraphrasing for low plagiarism (skipped on "light" preset)
     let reduced = draft;
     if (preset.paraphrase) {
-      const step3Raw = await callAI(LOVABLE_API_KEY, `Rewrite EVERY sentence of this technical report so wording is original and would not match common online sources. Target plagiarism similarity below 8%.
+      const passes = Math.max(1, preset.paraphrasePasses);
+      for (let p = 1; p <= passes; p++) {
+        const passNote = p === 1
+          ? `Target plagiarism similarity below 8%.`
+          : `This is paraphrase pass ${p}. The previous pass still has detectable phrasing — restructure even more aggressively, change sentence boundaries, swap voice (active/passive), and replace any remaining stock phrasing.`;
+        const step3Raw = await callAI(LOVABLE_API_KEY, `Rewrite EVERY sentence of this technical report so wording is original and would not match common online sources. ${passNote}
 
 - Restructure every sentence: change word order, split long sentences, merge short ones
 - Replace boilerplate ("In recent years", "It has been shown that", "plays a crucial role") with fresh wording
@@ -356,9 +424,10 @@ Return ONLY valid JSON, no markdown.`, preset.draftTemperature);
 - Do NOT add new citations or statistics
 - Keep the references list exactly as provided
 
-Input report JSON: ${JSON.stringify(draft)}
+Input report JSON: ${JSON.stringify(reduced)}
 Return the same JSON structure with rewritten content. Return ONLY valid JSON.`, preset.paraphraseTemperature);
-      reduced = parseJSON(step3Raw);
+        reduced = parseJSON(step3Raw);
+      }
     }
 
     // STEP 4: Section-by-section humanization (skipped on "light" preset)
@@ -377,7 +446,8 @@ Return the same JSON structure with rewritten content. Return ONLY valid JSON.`,
             key,
             text,
             preset.humanizeStrength,
-            preset.humanizeTemperature
+            preset.humanizeTemperature,
+            preset.humanizePasses
           );
           return [key, rewritten] as [string, string];
         })

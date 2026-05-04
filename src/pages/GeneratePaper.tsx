@@ -41,7 +41,12 @@ const HUMANIZATION_PRESETS = [
   {
     value: "strict",
     label: "Strict Anti-Detection",
-    desc: "Aggressive rewriting targeting <5% AI detection. Slowest but most thorough.",
+    desc: "Aggressive rewriting targeting <5% AI detection. Slower but thorough.",
+  },
+  {
+    value: "deep",
+    label: "Deep Rewrite",
+    desc: "Two-pass paraphrase + two-pass humanization. Slowest, lowest detection (<3%).",
   },
 ] as const;
 
@@ -83,7 +88,7 @@ const GeneratePaper = () => {
     enabled: !!user,
   });
 
-  const [humanizationPreset, setHumanizationPreset] = useState<"light" | "standard" | "strict">("standard");
+  const [humanizationPreset, setHumanizationPreset] = useState<"light" | "standard" | "strict" | "deep">("standard");
 
   // AI is now powered by built-in Lovable AI - no API key needed
 
