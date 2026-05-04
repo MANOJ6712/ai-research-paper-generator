@@ -286,6 +286,26 @@ const GeneratePaper = () => {
                   </div>
                 </div>
                 <div>
+                  <label className="text-sm font-medium mb-2 block">Humanization Preset</label>
+                  <div className="space-y-2">
+                    {HUMANIZATION_PRESETS.map((p) => (
+                      <button
+                        key={p.value}
+                        type="button"
+                        onClick={() => setHumanizationPreset(p.value)}
+                        className={`w-full text-left rounded-lg border p-3 transition-colors ${
+                          humanizationPreset === p.value
+                            ? "border-primary bg-primary/10"
+                            : "border-border hover:border-primary/50"
+                        }`}
+                      >
+                        <div className="text-sm font-medium">{p.label}</div>
+                        <div className="text-xs text-muted-foreground mt-0.5">{p.desc}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
                   <label className="text-sm font-medium mb-2 block">Sections</label>
                   <div className="space-y-2">
                     {SECTIONS_LIST.map((s) => (
