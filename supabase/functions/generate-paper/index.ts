@@ -349,7 +349,8 @@ Deno.serve(async (req) => {
   try {
     const { codeContent, zipFileName, formatSettings, userId, humanizationPreset } = await req.json();
 
-    const presetKey: Preset = (humanizationPreset === "light" || humanizationPreset === "strict") ? humanizationPreset : "standard";
+    const validPresets: Preset[] = ["light", "standard", "strict", "deep"];
+    const presetKey: Preset = validPresets.includes(humanizationPreset) ? humanizationPreset : "standard";
     const preset = PRESET_CONFIGS[presetKey];
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
