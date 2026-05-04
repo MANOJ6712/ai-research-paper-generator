@@ -446,7 +446,8 @@ Return the same JSON structure with rewritten content. Return ONLY valid JSON.`,
             key,
             text,
             preset.humanizeStrength,
-            preset.humanizeTemperature
+            preset.humanizeTemperature,
+            preset.humanizePasses
           );
           return [key, rewritten] as [string, string];
         })
