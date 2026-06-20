@@ -137,7 +137,6 @@ const GeneratePaper = () => {
             lineSpacing,
             sections,
           },
-          userId: user.id,
           humanizationPreset,
         },
       });

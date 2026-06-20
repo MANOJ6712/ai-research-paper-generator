@@ -347,7 +347,36 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { codeContent, zipFileName, formatSettings, userId, humanizationPreset } = await req.json();
+    // Authenticate user from JWT
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) {
+      return new Response(JSON.stringify({ error: "Missing authorization" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const userClient = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    const { data: { user: authUser }, error: authError } = await userClient.auth.getUser();
+    if (authError || !authUser) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const userId = authUser.id;
+
+    const { codeContent, zipFileName, formatSettings, humanizationPreset } = await req.json();
+
+    if (!codeContent || typeof codeContent !== "string" || codeContent.length < 10) {
+      return new Response(JSON.stringify({ error: "Invalid or missing codeContent" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     const validPresets: Preset[] = ["light", "standard", "strict", "deep"];
     const presetKey: Preset = validPresets.includes(humanizationPreset) ? humanizationPreset : "standard";
@@ -468,7 +497,6 @@ Return the same JSON structure with rewritten content. Return ONLY valid JSON.`,
     const wordCount = countWords(finalReport);
 
     // Save to database
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseKey);
 
@@ -507,7 +535,11 @@ Return the same JSON structure with rewritten content. Return ONLY valid JSON.`,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (err) {
-    return new Response(JSON.stringify({ error: err.message }), {
+    const message = err instanceof Error ? err.message : "Internal server error";
+    const safeMessage = message.includes("Rate limited") || message.includes("credits exhausted")
+      ? message
+      : "Paper generation failed. Please try again.";
+    return new Response(JSON.stringify({ error: safeMessage }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
