@@ -1,31 +1,18 @@
-import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppSidebar } from "@/components/AppSidebar";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Link } from "react-router-dom";
-import { FileText, TrendingDown, Brain, CalendarDays, Star, Eye, Zap } from "lucide-react";
-import { format } from "date-fns";
+import { FileText, TrendingDown, Brain, CalendarDays, Zap, Star } from "lucide-react";
 import { motion } from "framer-motion";
 import { PageTransition, StaggerGrid, StaggerItem, HoverCard, staggerContainer, staggerItem } from "@/components/MotionWrappers";
+import { usePapers } from "@/hooks/use-papers";
+import { PaperCard } from "@/components/PaperCard";
+import { EmptyPapersState } from "@/components/EmptyPapersState";
 
 const Dashboard = () => {
   const { user } = useAuth();
-
-  const { data: papers = [] } = useQuery({
-    queryKey: ["papers", user?.id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("papers")
-        .select("*")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
-    },
-    enabled: !!user,
-  });
+  const { data: papers = [] } = usePapers();
 
   const totalPapers = papers.length;
   const avgPlagiarism = papers.length
@@ -100,46 +87,20 @@ const Dashboard = () => {
           </div>
 
           {recentPapers.length === 0 ? (
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}>
-              <Card className="bg-card border-border">
-                <CardContent className="py-12 text-center">
-                  <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <p className="text-muted-foreground">No papers yet. Generate your first paper!</p>
-                </CardContent>
-              </Card>
-            </motion.div>
+            <EmptyPapersState />
           ) : (
             <StaggerGrid className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
               {recentPapers.map((paper) => (
                 <StaggerItem key={paper.id}>
                   <HoverCard>
-                    <Card className="bg-card border-border hover:border-primary/30 transition-colors">
-                      <CardContent className="pt-6">
-                        <h3 className="font-semibold text-sm line-clamp-2 mb-2">{paper.title || "Untitled"}</h3>
-                        <p className="text-xs text-muted-foreground mb-3">
-                          {paper.technical_domain || "Unknown domain"} • {paper.created_at ? format(new Date(paper.created_at), "MMM d, yyyy") : ""}
-                        </p>
-                        <div className="flex flex-wrap gap-2 mb-3">
-                          <Badge variant="secondary" className="score-good text-xs">
-                            Plagiarism: {paper.plagiarism_score?.toFixed(1)}%
-                          </Badge>
-                          <Badge variant="secondary" className="score-good text-xs">
-                            AI: {paper.ai_detection_score?.toFixed(1)}%
-                          </Badge>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <Badge variant="outline" className="text-xs">{paper.template_used}</Badge>
-                          <div className="flex gap-1">
-                            <Button variant="ghost" size="icon" className="h-7 w-7" asChild>
-                              <Link to={`/papers/${paper.id}`}><Eye className="h-4 w-4" /></Link>
-                            </Button>
-                            <Button variant="ghost" size="icon" className="h-7 w-7">
-                              <Star className={`h-4 w-4 ${paper.is_favorite ? "fill-primary text-primary" : ""}`} />
-                            </Button>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
+                    <PaperCard
+                      paper={paper}
+                      actions={
+                        <Button variant="ghost" size="icon" className="h-7 w-7">
+                          <Star className={`h-4 w-4 ${paper.is_favorite ? "fill-primary text-primary" : ""}`} />
+                        </Button>
+                      }
+                    />
                   </HoverCard>
                 </StaggerItem>
               ))}

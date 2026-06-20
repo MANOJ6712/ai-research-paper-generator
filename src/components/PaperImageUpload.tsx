@@ -15,15 +15,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-
-interface PaperImage {
-  id: string;
-  image_url: string;
-  caption: string | null;
-  section: string;
-  position: number;
-  display_width: number;
-}
+import type { PaperImage } from "@/lib/types";
 
 interface PaperImageUploadProps {
   paperId: string;

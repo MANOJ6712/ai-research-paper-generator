@@ -1,15 +1,9 @@
 import { Document, Paragraph, TextRun, HeadingLevel, Packer, AlignmentType, ImageRun } from "docx";
 import { Tables } from "@/integrations/supabase/types";
+import { PAPER_SECTIONS } from "@/lib/constants";
+import type { PaperImage } from "@/lib/types";
 
 type Paper = Tables<"papers">;
-
-interface PaperImage {
-  id: string;
-  image_url: string;
-  caption: string | null;
-  section: string;
-  position: number;
-}
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -23,20 +17,15 @@ function downloadBlob(blob: Blob, filename: string) {
 }
 
 export function downloadTxt(paper: Paper) {
-  const sections = [
-    `TITLE: ${paper.title || "Untitled"}`,
-    `\nABSTRACT\n${paper.abstract || ""}`,
-    `\nKEYWORDS: ${paper.keywords?.join(", ") || ""}`,
-    `\n1. INTRODUCTION\n${paper.introduction || ""}`,
-    `\n2. LITERATURE REVIEW\n${paper.literature_review || ""}`,
-    `\n3. METHODOLOGY\n${paper.methodology || ""}`,
-    `\n4. IMPLEMENTATION\n${paper.implementation || ""}`,
-    `\n5. RESULTS AND DISCUSSION\n${paper.results || ""}`,
-    `\n6. CONCLUSION\n${paper.conclusion || ""}`,
-    `\n7. FUTURE WORK\n${paper.future_work || ""}`,
-    `\nREFERENCES\n${paper.references_list || ""}`,
-  ];
-  const blob = new Blob([sections.join("\n")], { type: "text/plain" });
+  const parts = [`TITLE: ${paper.title || "Untitled"}`];
+  for (const sec of PAPER_SECTIONS) {
+    const content = paper[sec.key as keyof Paper] as string | null;
+    parts.push(`\n${sec.numberedHeading.toUpperCase()}\n${content || ""}`);
+    if (sec.key === "abstract") {
+      parts.push(`\nKEYWORDS: ${paper.keywords?.join(", ") || ""}`);
+    }
+  }
+  const blob = new Blob([parts.join("\n")], { type: "text/plain" });
   downloadBlob(blob, `${paper.title || "paper"}.txt`);
 }
 
@@ -94,18 +83,6 @@ async function createImageParagraphs(images: PaperImage[], section: string): Pro
 }
 
 export async function downloadDocx(paper: Paper, images: PaperImage[] = []) {
-  const sectionData: Array<{ heading: string; content: string | null; key: string }> = [
-    { heading: "Abstract", content: paper.abstract, key: "abstract" },
-    { heading: "1. Introduction", content: paper.introduction, key: "introduction" },
-    { heading: "2. Literature Review", content: paper.literature_review, key: "literature_review" },
-    { heading: "3. Methodology", content: paper.methodology, key: "methodology" },
-    { heading: "4. Implementation", content: paper.implementation, key: "implementation" },
-    { heading: "5. Results and Discussion", content: paper.results, key: "results" },
-    { heading: "6. Conclusion", content: paper.conclusion, key: "conclusion" },
-    { heading: "7. Future Work", content: paper.future_work, key: "future_work" },
-    { heading: "References", content: paper.references_list, key: "references_list" },
-  ];
-
   const children: Paragraph[] = [
     new Paragraph({
       children: [new TextRun({ text: paper.title || "Untitled", bold: true, size: 32, font: "Times New Roman" })],
@@ -114,8 +91,9 @@ export async function downloadDocx(paper: Paper, images: PaperImage[] = []) {
     }),
   ];
 
-  for (const sec of sectionData) {
-    children.push(...createSection(sec.heading, sec.content));
+  for (const sec of PAPER_SECTIONS) {
+    const content = paper[sec.key as keyof Paper] as string | null;
+    children.push(...createSection(sec.numberedHeading, content));
     const imgParagraphs = await createImageParagraphs(images, sec.key);
     children.push(...imgParagraphs);
 
@@ -160,24 +138,12 @@ export function downloadPdf(paper: Paper, images: PaperImage[] = []) {
   const font = paper.font_family || "Times New Roman";
   const size = paper.font_size || 12;
 
-  const sectionData = [
-    { heading: "Abstract", content: paper.abstract, key: "abstract" },
-    { heading: "1. Introduction", content: paper.introduction, key: "introduction" },
-    { heading: "2. Literature Review", content: paper.literature_review, key: "literature_review" },
-    { heading: "3. Methodology", content: paper.methodology, key: "methodology" },
-    { heading: "4. Implementation", content: paper.implementation, key: "implementation" },
-    { heading: "5. Results and Discussion", content: paper.results, key: "results" },
-    { heading: "6. Conclusion", content: paper.conclusion, key: "conclusion" },
-    { heading: "7. Future Work", content: paper.future_work, key: "future_work" },
-    { heading: "References", content: paper.references_list, key: "references_list" },
-  ];
-
   let body = `<h1>${paper.title || "Untitled"}</h1>`;
 
-  for (const sec of sectionData) {
-    body += `<h2>${sec.heading}</h2>${formatText(sec.content)}`;
+  for (const sec of PAPER_SECTIONS) {
+    const content = paper[sec.key as keyof Paper] as string | null;
+    body += `<h2>${sec.numberedHeading}</h2>${formatText(content)}`;
 
-    // Add images for this section
     const sectionImages = getImagesForSection(images, sec.key);
     for (const img of sectionImages) {
       body += `<div class="figure"><img src="${img.image_url}" style="max-width:100%;height:auto;" />`;
