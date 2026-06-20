@@ -11,6 +11,25 @@ interface PaperImage {
   position: number;
 }
 
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function sanitizeUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return "";
+    return escapeHtml(url);
+  } catch {
+    return "";
+  }
+}
+
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -172,26 +191,28 @@ export function downloadPdf(paper: Paper, images: PaperImage[] = []) {
     { heading: "References", content: paper.references_list, key: "references_list" },
   ];
 
-  let body = `<h1>${paper.title || "Untitled"}</h1>`;
+  let body = `<h1>${escapeHtml(paper.title || "Untitled")}</h1>`;
 
   for (const sec of sectionData) {
-    body += `<h2>${sec.heading}</h2>${formatText(sec.content)}`;
+    body += `<h2>${escapeHtml(sec.heading)}</h2>${formatText(sec.content)}`;
 
     // Add images for this section
     const sectionImages = getImagesForSection(images, sec.key);
     for (const img of sectionImages) {
-      body += `<div class="figure"><img src="${img.image_url}" style="max-width:100%;height:auto;" />`;
-      if (img.caption) body += `<p class="caption">${img.caption}</p>`;
+      const safeUrl = sanitizeUrl(img.image_url);
+      if (!safeUrl) continue;
+      body += `<div class="figure"><img src="${safeUrl}" style="max-width:100%;height:auto;" />`;
+      if (img.caption) body += `<p class="caption">${escapeHtml(img.caption)}</p>`;
       body += `</div>`;
     }
 
     if (sec.key === "abstract") {
-      body += `<p class="keywords"><strong>Keywords:</strong> ${paper.keywords?.join(", ") || ""}</p>`;
+      body += `<p class="keywords"><strong>Keywords:</strong> ${escapeHtml(paper.keywords?.join(", ") || "")}</p>`;
     }
   }
 
   printWindow.document.write(`
-    <html><head><title>${paper.title || "Paper"}</title>
+    <html><head><title>${escapeHtml(paper.title || "Paper")}</title>
     <style>
       body { font-family: "${font}", serif; font-size: ${size}pt; line-height: 1.6; max-width: 800px; margin: 40px auto; padding: 40px; color: #000; }
       h1 { text-align: center; font-size: ${size + 6}pt; margin-bottom: 20px; }
@@ -210,5 +231,5 @@ export function downloadPdf(paper: Paper, images: PaperImage[] = []) {
 
 function formatText(text: string | null): string {
   if (!text) return "<p></p>";
-  return text.split("\n").filter(Boolean).map(p => `<p>${p}</p>`).join("");
+  return text.split("\n").filter(Boolean).map(p => `<p>${escapeHtml(p)}</p>`).join("");
 }

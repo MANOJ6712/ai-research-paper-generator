@@ -12,7 +12,41 @@ Deno.serve(async (req) => {
   }
 
   try {
+    // Authenticate user from JWT
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) {
+      return new Response(JSON.stringify({ error: "Missing authorization" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const userClient = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    const { data: { user }, error: authError } = await userClient.auth.getUser();
+    if (authError || !user) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const { paperId, feedbackRating, domain, template } = await req.json();
+
+    if (!paperId || typeof paperId !== "string") {
+      return new Response(JSON.stringify({ error: "Invalid paperId" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    if (typeof feedbackRating !== "number" || feedbackRating < 1 || feedbackRating > 5) {
+      return new Response(JSON.stringify({ error: "Invalid feedbackRating" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     if (feedbackRating < 4) {
       return new Response(JSON.stringify({ success: false, reason: "Rating too low" }), {
@@ -21,7 +55,6 @@ Deno.serve(async (req) => {
     }
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseKey);
 
@@ -29,6 +62,7 @@ Deno.serve(async (req) => {
       .from("papers")
       .select("*")
       .eq("id", paperId)
+      .eq("user_id", user.id)
       .single();
 
     if (!paper) {
@@ -90,8 +124,8 @@ Return ONLY valid JSON.`,
     return new Response(JSON.stringify({ success: true }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
-  } catch (err) {
-    return new Response(JSON.stringify({ error: err.message }), {
+  } catch {
+    return new Response(JSON.stringify({ error: "Failed to save training pattern" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
