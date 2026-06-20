@@ -1,41 +1,28 @@
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/contexts/AuthContext";
 import { AppSidebar } from "@/components/AppSidebar";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Link } from "react-router-dom";
-import { Eye, Download, Trash2, Star, FileText } from "lucide-react";
+import { Download, Trash2, Star } from "lucide-react";
 import { downloadPdf } from "@/lib/downloadHelpers";
 import { useToast } from "@/hooks/use-toast";
-import { format } from "date-fns";
 import { motion, AnimatePresence } from "framer-motion";
 import { PageTransition, StaggerGrid, StaggerItem, HoverCard } from "@/components/MotionWrappers";
+import { usePapers } from "@/hooks/use-papers";
+import { PaperCard } from "@/components/PaperCard";
+import { EmptyPapersState } from "@/components/EmptyPapersState";
 
 const MyPapers = () => {
-  const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState("newest");
   const [showFavorites, setShowFavorites] = useState(false);
 
-  const { data: papers = [], isLoading } = useQuery({
-    queryKey: ["papers", user?.id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("papers")
-        .select("*")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
-    },
-    enabled: !!user,
-  });
+  const { data: papers = [], isLoading } = usePapers();
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -65,13 +52,6 @@ const MyPapers = () => {
 
   if (sortBy === "oldest") filtered = [...filtered].reverse();
   if (sortBy === "lowest-plagiarism") filtered = [...filtered].sort((a, b) => (a.plagiarism_score || 0) - (b.plagiarism_score || 0));
-
-  const getScoreClass = (score: number | null) => {
-    if (!score) return "score-good";
-    if (score < 20) return "score-good";
-    if (score < 30) return "score-warning";
-    return "score-bad";
-  };
 
   return (
     <AppSidebar>
@@ -122,63 +102,36 @@ const MyPapers = () => {
             ))}
           </div>
         ) : filtered.length === 0 ? (
-          <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}>
-            <Card className="bg-card border-border">
-              <CardContent className="py-12 text-center">
-                <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                <p className="text-muted-foreground">No papers yet. Generate your first paper!</p>
-                <Button asChild className="mt-4"><Link to="/generate">Generate Paper</Link></Button>
-              </CardContent>
-            </Card>
-          </motion.div>
+          <EmptyPapersState showGenerateButton />
         ) : (
           <StaggerGrid className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
             <AnimatePresence>
               {filtered.map((paper) => (
                 <StaggerItem key={paper.id} layout>
                   <HoverCard>
-                    <Card className="bg-card border-border hover:border-primary/30 transition-colors">
-                      <CardContent className="pt-6">
-                        <h3 className="font-semibold text-sm line-clamp-2 mb-2">{paper.title || "Untitled"}</h3>
-                        <div className="flex items-center gap-2 mb-3">
-                          {paper.technical_domain && <Badge variant="outline" className="text-xs">{paper.technical_domain}</Badge>}
-                          <span className="text-xs text-muted-foreground">
-                            {paper.created_at ? format(new Date(paper.created_at), "MMM d, yyyy") : ""}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap gap-2 mb-3">
-                          <Badge className={`${getScoreClass(paper.plagiarism_score)} text-xs`}>
-                            Plagiarism: {paper.plagiarism_score?.toFixed(1)}%
-                          </Badge>
-                          <Badge className={`${getScoreClass(paper.ai_detection_score)} text-xs`}>
-                            AI: {paper.ai_detection_score?.toFixed(1)}%
-                          </Badge>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <Badge variant="outline" className="text-xs">{paper.template_used}</Badge>
-                          <div className="flex gap-1">
-                            <Button variant="ghost" size="icon" className="h-7 w-7" asChild>
-                              <Link to={`/papers/${paper.id}`}><Eye className="h-4 w-4" /></Link>
-                            </Button>
-                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => downloadPdf(paper)}>
-                              <Download className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost" size="icon" className="h-7 w-7"
-                              onClick={() => toggleFavorite.mutate({ id: paper.id, isFav: !!paper.is_favorite })}
-                            >
-                              <Star className={`h-4 w-4 ${paper.is_favorite ? "fill-primary text-primary" : ""}`} />
-                            </Button>
-                            <Button
-                              variant="ghost" size="icon" className="h-7 w-7 hover:text-destructive"
-                              onClick={() => deleteMutation.mutate(paper.id)}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
+                    <PaperCard
+                      paper={paper}
+                      showScoreClass
+                      actions={
+                        <>
+                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => downloadPdf(paper)}>
+                            <Download className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost" size="icon" className="h-7 w-7"
+                            onClick={() => toggleFavorite.mutate({ id: paper.id, isFav: !!paper.is_favorite })}
+                          >
+                            <Star className={`h-4 w-4 ${paper.is_favorite ? "fill-primary text-primary" : ""}`} />
+                          </Button>
+                          <Button
+                            variant="ghost" size="icon" className="h-7 w-7 hover:text-destructive"
+                            onClick={() => deleteMutation.mutate(paper.id)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </>
+                      }
+                    />
                   </HoverCard>
                 </StaggerItem>
               ))}

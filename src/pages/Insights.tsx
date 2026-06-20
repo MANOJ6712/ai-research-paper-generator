@@ -9,18 +9,11 @@ import { Brain, FileText, Star, TrendingUp } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { motion } from "framer-motion";
 import { PageTransition, StaggerGrid, StaggerItem, HoverCard, staggerContainer, staggerItem } from "@/components/MotionWrappers";
+import { usePapers } from "@/hooks/use-papers";
 
 const Insights = () => {
   const { user } = useAuth();
-
-  const { data: papers = [] } = useQuery({
-    queryKey: ["papers", user?.id],
-    queryFn: async () => {
-      const { data } = await supabase.from("papers").select("*").order("created_at", { ascending: true });
-      return data || [];
-    },
-    enabled: !!user,
-  });
+  const { data: papers = [] } = usePapers(true);
 
   const { data: patterns = [] } = useQuery({
     queryKey: ["training_patterns"],

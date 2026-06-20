@@ -12,19 +12,9 @@ import { format } from "date-fns";
 import { motion } from "framer-motion";
 import { PageTransition, HoverCard } from "@/components/MotionWrappers";
 import { PaperImageUpload } from "@/components/PaperImageUpload";
-
-const SECTIONS = [
-  { key: "abstract", heading: "Abstract" },
-  { key: null, heading: null }, // keywords row
-  { key: "introduction", heading: "1. Introduction" },
-  { key: "literature_review", heading: "2. Literature Review" },
-  { key: "methodology", heading: "3. Methodology" },
-  { key: "implementation", heading: "4. Implementation" },
-  { key: "results", heading: "5. Results and Discussion" },
-  { key: "conclusion", heading: "6. Conclusion" },
-  { key: "future_work", heading: "7. Future Work" },
-  { key: "references_list", heading: "References" },
-] as const;
+import { PAPER_SECTIONS } from "@/lib/constants";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { ScoreBadges } from "@/components/ScoreBadges";
 
 const PaperDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -57,9 +47,7 @@ const PaperDetail = () => {
   if (isLoading) {
     return (
       <AppSidebar>
-        <div className="p-8 flex items-center justify-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-        </div>
+        <LoadingSpinner />
       </AppSidebar>
     );
   }
@@ -89,24 +77,7 @@ const PaperDetail = () => {
           >
             <Card className="bg-white text-black p-8 lg:p-12 rounded-lg shadow-2xl">
               <h1 className="text-2xl font-bold text-center mb-6 font-serif">{paper.title}</h1>
-              {SECTIONS.map((sec, i) => {
-                // Keywords row
-                if (sec.key === null) {
-                  return paper.keywords ? (
-                    <motion.div
-                      key="keywords"
-                      className="mb-5"
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.1 + i * 0.05 }}
-                    >
-                      <p className="text-sm leading-relaxed whitespace-pre-line">
-                        <strong>Keywords:</strong> {paper.keywords.join(", ")}
-                      </p>
-                    </motion.div>
-                  ) : null;
-                }
-
+              {PAPER_SECTIONS.map((sec, i) => {
                 const content = paper[sec.key as keyof typeof paper] as string | null;
                 if (!content) return null;
 
@@ -118,11 +89,16 @@ const PaperDetail = () => {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.1 + i * 0.05 }}
                   >
-                    <h2 className="text-lg font-bold font-serif mb-2">{sec.heading}</h2>
+                    <h2 className="text-lg font-bold font-serif mb-2">{sec.numberedHeading}</h2>
                     <p className="text-sm leading-relaxed whitespace-pre-line">{content}</p>
+                    {sec.key === "abstract" && paper.keywords && (
+                      <p className="text-sm leading-relaxed whitespace-pre-line mt-2">
+                        <strong>Keywords:</strong> {paper.keywords.join(", ")}
+                      </p>
+                    )}
                     <PaperImageUpload
                       paperId={paper.id}
-                      section={sec.key!}
+                      section={sec.key}
                       images={paperImages}
                       onImageAdded={refetchImages}
                     />
@@ -152,8 +128,7 @@ const PaperDetail = () => {
                     <p className="text-sm">{paper.created_at ? format(new Date(paper.created_at), "PPP") : "—"}</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Badge className="score-good">Plagiarism: {paper.plagiarism_score?.toFixed(1)}%</Badge>
-                    <Badge className="score-good">AI: {paper.ai_detection_score?.toFixed(1)}%</Badge>
+                    <ScoreBadges plagiarismScore={paper.plagiarism_score} aiScore={paper.ai_detection_score} />
                     <Badge variant="outline">Words: {paper.word_count}</Badge>
                     <Badge variant="outline">{paper.template_used}</Badge>
                   </div>

@@ -1,6 +1,5 @@
 import { useState, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { AppSidebar } from "@/components/AppSidebar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,16 +11,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { extractZipContents, ExtractedFile } from "@/lib/zipHandler";
 import { downloadPdf, downloadDocx, downloadTxt } from "@/lib/downloadHelpers";
-import { Upload, CheckCircle, Loader2, FileText, AlertTriangle, Star } from "lucide-react";
+import { Upload, CheckCircle, Loader2, FileText, Star } from "lucide-react";
 import { Tables } from "@/integrations/supabase/types";
 import { Textarea } from "@/components/ui/textarea";
 import { Link } from "react-router-dom";
+import { TEMPLATES, CITATION_STYLES, FONTS } from "@/lib/constants";
+import { useProfile } from "@/hooks/use-profile";
 
 type Paper = Tables<"papers">;
-
-const TEMPLATES = ["IEEE", "Springer", "Elsevier", "ACM", "Generic Academic"];
-const CITATION_STYLES = ["IEEE", "APA", "MLA", "Harvard", "Chicago"];
-const FONTS = ["Times New Roman", "Arial", "Garamond", "Georgia", "Calibri"];
 const SECTIONS_LIST = [
   "Abstract", "Literature Review", "Methodology", "Implementation",
   "Results & Discussion", "Conclusion", "Future Work", "References",
@@ -79,14 +76,7 @@ const GeneratePaper = () => {
   const [feedbackStrengths, setFeedbackStrengths] = useState("");
   const [feedbackImprovements, setFeedbackImprovements] = useState("");
 
-  const { data: profile } = useQuery({
-    queryKey: ["profile", user?.id],
-    queryFn: async () => {
-      const { data } = await supabase.from("profiles").select("*").eq("id", user!.id).single();
-      return data;
-    },
-    enabled: !!user,
-  });
+  const { data: profile } = useProfile();
 
   const [humanizationPreset, setHumanizationPreset] = useState<"light" | "standard" | "strict" | "deep">("standard");
 

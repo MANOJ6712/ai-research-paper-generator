@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppSidebar } from "@/components/AppSidebar";
@@ -8,28 +8,19 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { motion } from "framer-motion";
 import { PageTransition, staggerContainer, staggerItem } from "@/components/MotionWrappers";
-
-const TEMPLATES = ["IEEE", "Springer", "Elsevier", "ACM", "Generic Academic"];
-const CITATION_STYLES = ["IEEE", "APA", "MLA", "Harvard", "Chicago"];
-const FONTS = ["Times New Roman", "Arial", "Garamond", "Georgia", "Calibri"];
+import { TEMPLATES, CITATION_STYLES, FONTS } from "@/lib/constants";
+import { useProfile } from "@/hooks/use-profile";
+import { LoadingSpinner } from "@/components/LoadingSpinner";
 
 const Settings = () => {
   const { user, signOut } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const { data: profile, isLoading } = useQuery({
-    queryKey: ["profile", user?.id],
-    queryFn: async () => {
-      const { data } = await supabase.from("profiles").select("*").eq("id", user!.id).single();
-      return data;
-    },
-    enabled: !!user,
-  });
+  const { data: profile, isLoading } = useProfile();
 
   const [fullName, setFullName] = useState("");
   const [defaultTemplate, setDefaultTemplate] = useState("IEEE");
@@ -72,9 +63,7 @@ const Settings = () => {
   if (isLoading) {
     return (
       <AppSidebar>
-        <div className="p-8 flex items-center justify-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-        </div>
+        <LoadingSpinner />
       </AppSidebar>
     );
   }
