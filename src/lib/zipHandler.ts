@@ -39,8 +39,8 @@ export async function extractZipContents(file: File): Promise<{
       if (content.length < MAX_CHARS) {
         content += `=== ${path} ===\n${text}\n\n`;
       }
-    } catch {
-      // Skip binary files
+    } catch (err) {
+      console.warn(`Skipping file "${path}" (could not read as text):`, err);
     }
   }
 

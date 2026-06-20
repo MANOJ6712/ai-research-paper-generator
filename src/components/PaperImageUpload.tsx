@@ -202,13 +202,13 @@ export function PaperImageUpload({ paperId, section, images, onImageAdded }: Pap
   };
 
   const handleDelete = async (imageId: string) => {
-    try {
-      await supabase.from("paper_images").delete().eq("id", imageId);
-      onImageAdded();
-      toast({ title: "Image removed" });
-    } catch {
-      toast({ title: "Failed to remove image", variant: "destructive" });
+    const { error } = await supabase.from("paper_images").delete().eq("id", imageId);
+    if (error) {
+      toast({ title: "Failed to remove image", description: error.message, variant: "destructive" });
+      return;
     }
+    onImageAdded();
+    toast({ title: "Image removed" });
   };
 
   return (

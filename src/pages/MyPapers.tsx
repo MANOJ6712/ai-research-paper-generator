@@ -46,6 +46,9 @@ const MyPapers = () => {
       queryClient.invalidateQueries({ queryKey: ["papers"] });
       toast({ title: "Paper deleted" });
     },
+    onError: (err: Error) => {
+      toast({ title: "Failed to delete paper", description: err.message, variant: "destructive" });
+    },
   });
 
   const toggleFavorite = useMutation({
@@ -54,6 +57,9 @@ const MyPapers = () => {
       if (error) throw error;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["papers"] }),
+    onError: (err: Error) => {
+      toast({ title: "Failed to update favorite", description: err.message, variant: "destructive" });
+    },
   });
 
   let filtered = papers.filter((p) => {
@@ -160,7 +166,7 @@ const MyPapers = () => {
                             <Button variant="ghost" size="icon" className="h-7 w-7" asChild>
                               <Link to={`/papers/${paper.id}`}><Eye className="h-4 w-4" /></Link>
                             </Button>
-                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => downloadPdf(paper)}>
+                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { try { downloadPdf(paper); } catch (err) { toast({ title: "Download failed", description: err instanceof Error ? err.message : "An unexpected error occurred", variant: "destructive" }); } }}>
                               <Download className="h-4 w-4" />
                             </Button>
                             <Button

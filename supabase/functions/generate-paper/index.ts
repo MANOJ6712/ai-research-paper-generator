@@ -334,8 +334,8 @@ async function humanizeSection(
       const rewritten = await callAI(apiKey, prompt, temperature);
       const trimmed = rewritten.trim();
       if (trimmed) current = trimmed;
-    } catch {
-      // keep current on failure
+    } catch (err) {
+      console.error(`Humanize pass ${i} failed for "${sectionName}":`, err);
     }
   }
   return current;

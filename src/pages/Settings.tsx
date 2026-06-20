@@ -25,7 +25,8 @@ const Settings = () => {
   const { data: profile, isLoading } = useQuery({
     queryKey: ["profile", user?.id],
     queryFn: async () => {
-      const { data } = await supabase.from("profiles").select("*").eq("id", user!.id).single();
+      const { data, error } = await supabase.from("profiles").select("*").eq("id", user!.id).single();
+      if (error) throw error;
       return data;
     },
     enabled: !!user,
@@ -63,10 +64,21 @@ const Settings = () => {
 
 
   const handleDeleteAccount = async () => {
-    await supabase.from("papers").delete().eq("user_id", user!.id);
-    await supabase.from("feedback").delete().eq("user_id", user!.id);
-    await supabase.from("profiles").delete().eq("id", user!.id);
-    await signOut();
+    try {
+      const { error: papersError } = await supabase.from("papers").delete().eq("user_id", user!.id);
+      if (papersError) throw papersError;
+
+      const { error: feedbackError } = await supabase.from("feedback").delete().eq("user_id", user!.id);
+      if (feedbackError) throw feedbackError;
+
+      const { error: profileError } = await supabase.from("profiles").delete().eq("id", user!.id);
+      if (profileError) throw profileError;
+
+      await signOut();
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "An unexpected error occurred";
+      toast({ title: "Failed to delete account", description: message, variant: "destructive" });
+    }
   };
 
   if (isLoading) {

@@ -43,12 +43,16 @@ export function downloadTxt(paper: Paper) {
 async function fetchImageAsBuffer(url: string): Promise<{ buffer: ArrayBuffer; type: string } | null> {
   try {
     const res = await fetch(url);
-    if (!res.ok) return null;
+    if (!res.ok) {
+      console.warn(`Failed to fetch image (HTTP ${res.status}): ${url}`);
+      return null;
+    }
     const buffer = await res.arrayBuffer();
     const contentType = res.headers.get("content-type") || "image/png";
     const type = contentType.includes("jpeg") || contentType.includes("jpg") ? "jpg" : "png";
     return { buffer, type };
-  } catch {
+  } catch (err) {
+    console.warn(`Failed to fetch image: ${url}`, err);
     return null;
   }
 }
@@ -155,7 +159,9 @@ function createSection(heading: string, content: string | null): Paragraph[] {
 
 export function downloadPdf(paper: Paper, images: PaperImage[] = []) {
   const printWindow = window.open("", "_blank");
-  if (!printWindow) return;
+  if (!printWindow) {
+    throw new Error("Pop-up blocked. Please allow pop-ups for this site to download the PDF.");
+  }
 
   const font = paper.font_family || "Times New Roman";
   const size = paper.font_size || 12;
