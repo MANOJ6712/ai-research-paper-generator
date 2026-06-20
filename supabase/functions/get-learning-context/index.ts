@@ -53,6 +53,15 @@ Return ONLY a valid JSON array of strings, no markdown.`,
       }),
     });
 
+    if (!res.ok) {
+      const errText = await res.text();
+      console.error(`AI request failed (HTTP ${res.status}):`, errText);
+      return new Response(JSON.stringify({ learningTips: [], error: `AI request failed: HTTP ${res.status}` }), {
+        status: 502,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const data = await res.json();
     const text = data.choices?.[0]?.message?.content || "[]";
     const jsonMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/);

@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { downloadPdf, downloadDocx, downloadTxt } from "@/lib/downloadHelpers";
 import { ArrowLeft } from "lucide-react";
 import { format } from "date-fns";
+import { useToast } from "@/hooks/use-toast";
 import { motion } from "framer-motion";
 import { PageTransition, HoverCard } from "@/components/MotionWrappers";
 import { PaperImageUpload } from "@/components/PaperImageUpload";
@@ -29,6 +30,7 @@ const SECTIONS = [
 const PaperDetail = () => {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
+  const { toast } = useToast();
 
   const { data: paper, isLoading } = useQuery({
     queryKey: ["paper", id],
@@ -173,7 +175,7 @@ const PaperDetail = () => {
                 <CardHeader><CardTitle className="text-lg">Download</CardTitle></CardHeader>
                 <CardContent className="space-y-2">
                   <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-                    <Button className="w-full" onClick={() => downloadPdf(paper, paperImages)}>Download PDF</Button>
+                    <Button className="w-full" onClick={() => { try { downloadPdf(paper, paperImages); } catch (err) { toast({ title: "Download failed", description: err instanceof Error ? err.message : "An unexpected error occurred", variant: "destructive" }); } }}>Download PDF</Button>
                   </motion.div>
                   <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
                     <Button variant="outline" className="w-full" onClick={() => downloadDocx(paper, paperImages)}>Download DOCX</Button>

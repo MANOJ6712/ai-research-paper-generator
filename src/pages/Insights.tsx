@@ -16,7 +16,8 @@ const Insights = () => {
   const { data: papers = [] } = useQuery({
     queryKey: ["papers", user?.id],
     queryFn: async () => {
-      const { data } = await supabase.from("papers").select("*").order("created_at", { ascending: true });
+      const { data, error } = await supabase.from("papers").select("*").order("created_at", { ascending: true });
+      if (error) throw error;
       return data || [];
     },
     enabled: !!user,
@@ -25,7 +26,8 @@ const Insights = () => {
   const { data: patterns = [] } = useQuery({
     queryKey: ["training_patterns"],
     queryFn: async () => {
-      const { data } = await supabase.from("training_patterns").select("*").order("created_at", { ascending: false });
+      const { data, error } = await supabase.from("training_patterns").select("*").order("created_at", { ascending: false });
+      if (error) throw error;
       return data || [];
     },
     enabled: !!user,
@@ -34,7 +36,8 @@ const Insights = () => {
   const { data: feedback = [] } = useQuery({
     queryKey: ["feedback", user?.id],
     queryFn: async () => {
-      const { data } = await supabase.from("feedback").select("*").order("created_at", { ascending: true });
+      const { data, error } = await supabase.from("feedback").select("*").order("created_at", { ascending: true });
+      if (error) throw error;
       return data || [];
     },
     enabled: !!user,

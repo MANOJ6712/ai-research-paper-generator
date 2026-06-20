@@ -82,7 +82,8 @@ const GeneratePaper = () => {
   const { data: profile } = useQuery({
     queryKey: ["profile", user?.id],
     queryFn: async () => {
-      const { data } = await supabase.from("profiles").select("*").eq("id", user!.id).single();
+      const { data, error } = await supabase.from("profiles").select("*").eq("id", user!.id).single();
+      if (error) throw error;
       return data;
     },
     enabled: !!user,
@@ -156,16 +157,17 @@ const GeneratePaper = () => {
   const handleFeedback = async () => {
     if (!generatedPaper || !user || feedbackRating === 0) return;
     try {
-      await supabase.from("feedback").insert({
+      const { error: feedbackError } = await supabase.from("feedback").insert({
         paper_id: generatedPaper.id,
         user_id: user.id,
         quality_rating: feedbackRating,
         strengths: feedbackStrengths || null,
         improvements: feedbackImprovements || null,
       });
+      if (feedbackError) throw feedbackError;
 
       if (feedbackRating >= 4) {
-        await supabase.functions.invoke("save-training-pattern", {
+        const { error: patternError } = await supabase.functions.invoke("save-training-pattern", {
           body: {
             paperId: generatedPaper.id,
             feedbackRating,
@@ -173,11 +175,15 @@ const GeneratePaper = () => {
             template: generatedPaper.template_used,
           },
         });
+        if (patternError) {
+          console.error("Failed to save training pattern:", patternError.message);
+        }
       }
 
       toast({ title: "Feedback submitted!" });
-    } catch {
-      toast({ title: "Failed to submit feedback", variant: "destructive" });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "An unexpected error occurred";
+      toast({ title: "Failed to submit feedback", description: message, variant: "destructive" });
     }
   };
 
@@ -416,7 +422,7 @@ const GeneratePaper = () => {
 
                 {/* Downloads */}
                 <div className="flex gap-2">
-                  <Button size="sm" onClick={() => downloadPdf(generatedPaper)}>Download PDF</Button>
+                  <Button size="sm" onClick={() => { try { downloadPdf(generatedPaper); } catch (err) { toast({ title: "Download failed", description: err instanceof Error ? err.message : "An unexpected error occurred", variant: "destructive" }); } }}>Download PDF</Button>
                   <Button size="sm" variant="outline" onClick={() => downloadDocx(generatedPaper)}>Download DOCX</Button>
                   <Button size="sm" variant="outline" onClick={() => downloadTxt(generatedPaper)}>Download TXT</Button>
                 </div>

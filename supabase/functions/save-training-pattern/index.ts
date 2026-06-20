@@ -67,18 +67,21 @@ Return ONLY valid JSON.`,
           }),
         });
 
+        if (!res.ok) {
+          throw new Error(`AI request failed: HTTP ${res.status}`);
+        }
         const data = await res.json();
         const text = data.choices?.[0]?.message?.content || "";
         const jsonMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/);
         const parsed = JSON.parse(jsonMatch ? jsonMatch[1].trim() : text.trim());
         writingPattern = parsed.writingPattern || writingPattern;
         vocabularyHint = parsed.vocabularyHint || vocabularyHint;
-      } catch {
-        // Use defaults
+      } catch (err) {
+        console.error("Failed to analyze writing patterns via AI:", err);
       }
     }
 
-    await supabase.from("training_patterns").insert({
+    const { error: insertError } = await supabase.from("training_patterns").insert({
       domain,
       template,
       writing_pattern: writingPattern,
@@ -86,6 +89,13 @@ Return ONLY valid JSON.`,
       avg_quality_score: feedbackRating,
       times_used: 0,
     });
+
+    if (insertError) {
+      return new Response(JSON.stringify({ error: insertError.message }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     return new Response(JSON.stringify({ success: true }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
